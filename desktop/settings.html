@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Server address</title>
+<style>
+:root{--forest:#173B2E;--ink:#1D2421;--ink-2:#5B6762;--line:#D5DBD8;--panel:#FFFFFF;--bad:#B3261E}
+@media (prefers-color-scheme:dark){:root{--forest:#7FC19B;--ink:#E4E9E6;--ink-2:#99A49F;--line:#2A3530;--panel:#161D1A;--bad:#F2B8B5}}
+body{margin:0;background:var(--panel);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:22px}
+h1{font-size:17px;margin:0 0 6px}p{margin:0 0 14px;color:var(--ink-2)}
+input{width:100%;box-sizing:border-box;padding:10px 12px;font:inherit;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+button{font:inherit;padding:8px 16px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button.primary{background:var(--forest);border-color:var(--forest);color:var(--panel);font-weight:600}
+#msg{color:var(--bad);min-height:1.4em;margin:8px 0 0}
+</style></head>
+<body>
+<h1>Server address</h1>
+<p>Leave this blank and the app finds the host PC by itself. Only type an address if it can't. The app restarts after a change.</p>
+<form id="f"><input id="server" spellcheck="false" autocomplete="off">
+<div id="msg" role="alert"></div>
+<div class="row"><button type="button" id="reset">Find automatically</button><button type="button" id="cancel">Cancel</button><button class="primary" type="submit">Save</button></div></form>
+<script>
+const $=id=>document.getElementById(id);
+teloSettings.get().then(c=>{$('server').value=c.server;$('server').placeholder='Automatic (now '+c.current+')';$('server').select()});
+$('reset').onclick=()=>{$('server').value='';$('server').focus()};
+$('cancel').onclick=()=>window.close();
+$('f').onsubmit=async e=>{e.preventDefault();$('msg').textContent='';
+  try{await teloSettings.save($('server').value)}catch(err){$('msg').textContent=String(err.message||err).replace(/^Error invoking remote method '[^']+': (Error: )?/,'')}};
+</script>
+</body></html>

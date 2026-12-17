@@ -1,0 +1,33 @@
+# Builds the Windows installer for the TELO Harness Inventory desktop app (TELO-Harness-Setup-<version>.exe) on one of GitHub's Windows machines,
+# so no Windows PC is needed to make it (the same as desktop\ "npm run dist:win" on a Windows PC).
+# Runs when desktop/ changes on main, or by hand (Actions → Windows app → Run workflow).
+# The installer isn't signed: the first time, Windows shows "Windows protected your PC" (More info → Run anyway).
+name: Windows app
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', '.github/workflows/windows-app.yml']
+concurrency: { group: windows-app, cancel-in-progress: true }
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { working-directory: desktop, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: node build/make-icon.js
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - run: ls -la dist
+      - name: Publish to the app's GitHub release (installers are kept there, not as build files)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: .
+        run: |
+          V=$(node -p "require('./desktop/package.json').version"); TAG="app-v$V"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "TELO Harness Inventory app $V" --notes "Installers for the TELO Harness Inventory app $V (Windows and Mac). They go into the server's downloads folder." --target "$GITHUB_SHA" || sleep 10   # the other build may have just made it
+          gh release upload "$TAG" desktop/dist/*.exe --clobber

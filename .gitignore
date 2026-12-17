@@ -1,0 +1,18 @@
+node_modules/
+data/
+logs/
+# the desktop app installers offered on /download, and the desktop app's own builds
+downloads/
+desktop/node_modules/
+desktop/dist/
+desktop/build-log.txt
+.env
+.env.*
+!.env.example
+# Google downloads under their own names (keys and sign-in clients)
+google-oauth-client.json
+google-oauth-web-client.json
+client_secret*.json
+*.key.json
+stop-now
+.DS_Store

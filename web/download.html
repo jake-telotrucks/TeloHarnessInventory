@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#173B2E">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<title>TELO Harness Inventory Desktop App</title>
+<link rel="icon" href="/download/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* the desktop app's download page: TELO Parts' own page (src/download.html there), with this app's name and what it does */
+:root{
+  --forest:#173B2E;--forest-2:#22503F;--forest-3:#10291F;--leaf:#6FAE8A;--on:#FFFFFF;--on-2:rgb(255 255 255 / .7);--on-3:rgb(255 255 255 / .45);
+  --edge:rgb(255 255 255 / .14);--fill:rgb(255 255 255 / .06);
+  --sans:"Space Grotesk","Helvetica Neue",Helvetica,Arial,system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Consolas,monospace;color-scheme:dark;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--forest:#10271F;--forest-2:#1A392D;--forest-3:#0B1D16;--leaf:#7FC19B}}
+:root[data-theme="dark"]{--forest:#10271F;--forest-2:#1A392D;--forest-3:#0B1D16;--leaf:#7FC19B}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--forest);color:var(--on);font:500 17px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--leaf);outline-offset:3px}
+
+/* one screen: top bar, the middle, a status bar */
+.page{position:relative;isolation:isolate;height:100vh;height:100dvh;display:grid;grid-template-rows:auto 1fr auto;overflow:hidden}
+.page::before{content:"";position:absolute;inset:0;z-index:-1;
+  background:radial-gradient(55% 65% at 76% 58%,color-mix(in srgb,var(--leaf) 28%,transparent),transparent 70%)}
+.page::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.05;
+  background:url(/download/sketches-1.webp) left center/50% auto no-repeat,url(/download/sketches-2.webp) right center/50% auto no-repeat}
+
+.bar{display:flex;align-items:center;gap:14px;padding:16px clamp(16px,4vw,48px);border-bottom:1px solid var(--edge);background:rgb(0 0 0 / .12)}
+.bar .logo{height:26px;width:auto;color:var(--on)}
+.bar .sys{font:700 13px var(--sans);letter-spacing:.22em;text-transform:uppercase;color:var(--on-2);padding-left:14px;border-left:1px solid var(--edge)}
+.bar .spacer{flex:1}
+.tag{display:inline-flex;align-items:center;gap:8px;font:700 13px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--leaf);border:1px solid color-mix(in srgb,var(--leaf) 45%,transparent);border-radius:6px;padding:4px 9px}
+.tag i{width:6px;height:6px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 3px color-mix(in srgb,var(--leaf) 25%,transparent)}
+.bar a.web{font-size:15px;font-weight:700;color:var(--on-2);text-decoration:none}
+.bar a.web:hover{color:var(--on)}
+
+.mid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;padding:clamp(16px,3vh,40px) clamp(16px,4vw,48px);min-height:0}
+.left{min-width:0;display:flex;flex-direction:column;gap:clamp(12px,2.2vh,28px)}
+.id{display:flex;align-items:center;gap:18px}
+.id img{width:clamp(56px,8.5vh,84px);height:auto;border-radius:12px;box-shadow:0 6px 18px rgb(0 0 0 / .3)}
+.id small{display:block;font:700 clamp(12px,1.6vh,14px) var(--mono);color:var(--leaf);letter-spacing:.04em}
+h1{font-size:clamp(34px,6.2vh,72px);line-height:.98;letter-spacing:-.04em;margin:0;font-weight:700}
+.lede{margin:0;color:var(--on-2);max-width:48ch;font-size:clamp(16px,2.4vh,21px);font-weight:500}
+
+.dls{display:flex;flex-wrap:wrap;gap:12px}
+.dl{display:flex;align-items:center;gap:12px;flex:1 1 240px;max-width:320px;padding:clamp(14px,2vh,20px) 22px;border-radius:16px;border-width:2px;text-decoration:none;background:var(--fill);border:1px solid var(--edge);color:var(--on);transition:background .15s,transform .15s}
+.dl:hover{background:rgb(255 255 255 / .12);transform:translateY(-1px)}
+.dl.primary{background:var(--on);border-color:var(--on);color:#173B2E}
+.dl.primary:hover{background:#fff}
+.dl svg{width:32px;height:32px;flex:none}
+.dl b{display:block;font-size:clamp(18px,2.6vh,22px);line-height:1.15;font-weight:700}
+.dl span{display:block;font:700 13px var(--mono);opacity:.7}
+.dl.off{opacity:.5;pointer-events:none;border-style:dashed}
+.note{margin:-4px 0 0;font-size:clamp(13px,1.8vh,15px);color:var(--on-2)}
+.note b{color:var(--on);font-weight:700}
+
+.feats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 28px;margin:0;padding:clamp(14px,2.4vh,22px) 0 0;list-style:none;border-top:1px solid var(--edge)}
+.feats li{display:flex;align-items:baseline;gap:12px;padding:clamp(3px,.8vh,8px) 0;font-size:clamp(15px,2.2vh,19px);font-weight:500;color:var(--on-2);min-width:0}
+.feats li::before{content:"";flex:none;width:10px;height:10px;border-radius:3px;background:var(--leaf);transform:translateY(-1px)}
+.feats b{color:var(--on);font-weight:700}
+
+.truck{position:relative;min-width:0;align-self:center;padding-top:46px}
+.truck img{display:block;width:100%;max-height:66vh;object-fit:contain;filter:drop-shadow(0 26px 32px rgb(0 0 0 / .45));animation:rollin 1s cubic-bezier(.2,.8,.2,1) both}
+.truck::after{content:"";position:absolute;left:10%;right:12%;bottom:5%;height:8%;z-index:-1;border-radius:50%;background:radial-gradient(closest-side,rgb(0 0 0 / .45),transparent);filter:blur(6px)}
+.spec{position:absolute;top:0;right:0;font:700 13px/1.7 var(--mono);color:var(--on-3);text-align:right;letter-spacing:.03em}
+.spec b{color:var(--on);font-weight:700}
+@keyframes rollin{from{opacity:0;transform:translateX(50px)}to{opacity:1;transform:none}}
+
+.status{display:flex;flex-wrap:wrap;align-items:center;gap:6px 22px;padding:14px clamp(16px,4vw,48px);border-top:1px solid var(--edge);background:var(--forest-3);font:700 13.5px var(--mono);color:var(--on-3);letter-spacing:.02em}
+.status b{color:var(--on);font-weight:700}
+.status .ok{display:inline-flex;align-items:center;gap:7px;color:var(--leaf)}
+.status .ok i{width:9px;height:9px;border-radius:50%;background:var(--leaf)}
+.status .spacer{flex:1}
+
+/* short screens: tighten; narrow screens: stack, and let it scroll only if it truly doesn't fit */
+@media (max-height:640px) and (min-width:861px){.spec{display:none}.feats li:nth-child(n+7){display:none}}
+@media (max-width:860px){
+  body{overflow:auto}
+  .page{height:auto;min-height:100dvh}
+  .mid{grid-template-columns:1fr}
+  .truck{order:-1;max-width:520px;margin:0 auto;width:100%}
+  .truck img{max-height:30vh}
+  .spec{display:none}
+}
+@media (max-width:560px){
+  .bar .sys,.bar a.web{display:none}
+  .feats{grid-template-columns:1fr}
+  .dl{max-width:none;flex-basis:100%}
+  .status .hide-s{display:none}
+}
+@media (max-width:860px){.page::after{background:url(/download/sketches-1.webp) center center/100% auto no-repeat}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="bar">{{LOGO}}<span class="sys">Harness inventory</span><span class="spacer"></span><span class="tag"><i></i>Internal</span><a class="web" href="/">Open in browser →</a></header>
+
+  <main class="mid">
+    <div class="left">
+      <div class="id"><img src="/download/app-icon.png" alt=""><div><small>TELO TRUCKS · INTERNAL TOOLS</small><h1>TELO Harness Inventory Desktop App</h1></div></div>
+      <p class="lede">The harness connector inventory in its own window: every part, how many there are, and its bin, live from the host PC. Sign in with your @telotrucks.com email.</p>
+
+      <div class="dls">
+        <a class="dl" id="dl-win" href="/download/windows">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M3 5.1 10.4 4v7.2H3zM11.4 3.9 21 2.5v8.7h-9.6zM3 12.2h7.4v7.2L3 18.3zM11.4 12.2H21v8.7l-9.6-1.4z"/></svg>
+          <div><b>Windows</b><span id="dl-win-meta">.exe installer</span></div>
+        </a>
+        <a class="dl" id="dl-mac" href="/download/mac">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.6 2.1-3.6-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8 1.5 0 1.9.8 3.2.8 1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.5-1-2.5-4M14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4"/></svg>
+          <div><b>Mac</b><span id="dl-mac-meta">.dmg · Apple silicon and Intel</span></div>
+        </a>
+      </div>
+      <p class="note"><b>Windows:</b> if it says it protected your PC, click More info → Run anyway. <b>Mac:</b> <span id="mac-note">drag TELO Harness Inventory into Applications.</span></p>
+
+      <ul class="feats">
+        <li><span><b>Scan</b> with any scanner</span></li>
+        <li><span><b>Quantities</b> of every part</span></li>
+        <li><span><b>Bins</b>, made and labelled</span></li>
+        <li><span><b>Pack by J#</b> with bins</span></li>
+        <li><span><b>2×1 labels</b> as exact PDFs</span></li>
+        <li><span><b>Live</b> on every screen</span></li>
+        <li><span><b>Activity</b> with undo</span></li>
+        <li><span><b>TELO sign-in</b> only</span></li>
+      </ul>
+    </div>
+
+    <div class="truck">
+      <img src="/download/truck.webp" alt="The TELO truck" width="900" height="471">
+    </div>
+  </main>
+
+  <footer class="status">
+    <span class="ok"><i></i>Server online</span>
+    <span>Server <b id="srv"></b></span>
+    <span class="hide-s">Version <b id="ver">1.0.0</b></span>
+    <span class="hide-s">Office network or VPN only</span>
+    <span class="spacer"></span>
+    <span>For TELO Trucks staff</span>
+  </footer>
+</div>
+
+<script>
+/* which installers the host PC has, filled in by the server */
+const FILES={{FILES}};
+const mb=b=>Math.round(b/1048576)+' MB';
+document.getElementById('srv').textContent=location.host;
+const isMac=/Mac/i.test(navigator.platform||navigator.userAgent)&&!/iPhone|iPad/i.test(navigator.userAgent);
+for(const [k,id,label] of [['win','dl-win','.exe'],['mac','dl-mac','.dmg']]){
+  const a=document.getElementById(id),f=FILES[k],meta=document.getElementById(id+'-meta');
+  if(f){meta.textContent=`v${f.version} · ${mb(f.size)} · ${label}`}
+  else{a.classList.add('off');a.removeAttribute('href');a.setAttribute('aria-disabled','true');meta.textContent='Coming soon'}}
+if(FILES.mac&&FILES.mac.adhoc)document.getElementById('mac-note').textContent='drag TELO Harness Inventory into Applications. The first time it opens, the Mac asks you to approve it: open System Settings → Privacy & Security and click Open Anyway.';
+const v=(FILES.win||FILES.mac||{}).version;if(v)document.getElementById('ver').textContent=v;
+const first=isMac&&FILES.mac?'dl-mac':FILES.win?'dl-win':FILES.mac?'dl-mac':'';
+if(first){const a=document.getElementById(first);a.classList.add('primary');if(first==='dl-mac')a.parentNode.prepend(a)}
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+*.command text eol=lf
+# Windows batch files keep Windows line endings: cmd misreads labels in LF-only .bat files
+*.bat text eol=crlf
+*.cmd text eol=crlf

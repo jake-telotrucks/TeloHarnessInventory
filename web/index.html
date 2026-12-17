@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#173B2E">
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
+<title>TELO Harness Inventory</title>
+<link rel="icon" href="assets/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+<script>
+  /* theme before first paint: the saved choice, else the system's */
+  (function () { var t = null; try { t = localStorage.getItem('th_theme'); } catch (e) {} if (t) document.documentElement.setAttribute('data-theme', t); })();
+</script>
+</head>
+<body>
+<div id="signin" hidden><form class="signin-card" id="signin-form" autocomplete="on">
+  <svg class="logo" viewBox="0 0 1532 308" role="img" aria-label="TELO" fill="currentColor"><rect x="155" y="0" width="153" height="89"/><rect x="155" y="89" width="64" height="151"/><rect x="0" y="43" width="132" height="89"/><rect x="89" y="132" width="43" height="131"/><rect x="89" y="263" width="86" height="45"/><rect x="439" y="45" width="267" height="43"/><rect x="548" y="88" width="47" height="175"/><rect x="731" y="45" width="47" height="218"/><rect x="731" y="45" width="222" height="43"/><rect x="731" y="132" width="222" height="43"/><rect x="731" y="220" width="222" height="43"/><rect x="996" y="45" width="48" height="218"/><rect x="996" y="220" width="241" height="43"/><path fill-rule="evenodd" d="M1352 45H1423A109 109 0 0 1 1423 263H1352A109 109 0 0 1 1352 45ZM1352 93H1423A61 61 0 0 1 1423 215H1352A61 61 0 0 1 1352 93Z"/></svg>
+  <h2>Harness inventory</h2><p class="muted" id="signin-sub">Sign in with your TELO email.</p>
+  <button class="btn primary" id="signin-google" type="button" hidden>Sign in with Google</button>
+  <label>Email<input class="inp" id="signin-email" type="text" inputmode="email" autocapitalize="none" spellcheck="false" autocomplete="username" placeholder="name@telotrucks.com" required></label>
+  <label id="signin-pass-row">Team password<input class="inp" id="signin-pass" type="password" autocomplete="current-password"></label>
+  <button class="btn primary" id="signin-btn" type="submit">Sign in</button>
+  <p class="small muted" id="signin-note"></p><p class="small bad-t" id="signin-msg" role="alert"></p>
+</form></div>
+<div id="app" hidden>
+<header class="top"><div class="wrap">
+  <div class="row"><h1 class="brand"><svg class="logo" viewBox="0 0 1532 308" role="img" aria-label="TELO" fill="currentColor"><rect x="155" y="0" width="153" height="89"/><rect x="155" y="89" width="64" height="151"/><rect x="0" y="43" width="132" height="89"/><rect x="89" y="132" width="43" height="131"/><rect x="89" y="263" width="86" height="45"/><rect x="439" y="45" width="267" height="43"/><rect x="548" y="88" width="47" height="175"/><rect x="731" y="45" width="47" height="218"/><rect x="731" y="45" width="222" height="43"/><rect x="731" y="132" width="222" height="43"/><rect x="731" y="220" width="222" height="43"/><rect x="996" y="45" width="48" height="218"/><rect x="996" y="220" width="241" height="43"/><path fill-rule="evenodd" d="M1352 45H1423A109 109 0 0 1 1423 263H1352A109 109 0 0 1 1352 45ZM1352 93H1423A61 61 0 0 1 1423 215H1352A61 61 0 0 1 1352 93Z"/></svg><span class="sys">Harness inventory</span></h1>
+    <div class="pills" id="pills"></div></div>
+  <nav class="tabs" id="tabs" aria-label="Pages"></nav>
+</div></header>
+<div class="wrap" id="banners"></div>
+<main class="wrap" id="view"></main>
+</div>
+<dialog id="partdlg" aria-label="Part"></dialog>
+<dialog id="confirm"><div id="confirmbody"></div></dialog>
+<datalist id="binlist"></datalist>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/jsbarcode.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
+<script src="js/packlists.js"></script>
+<script src="js/core.js"></script>
+<script src="js/labels.js"></script>
+<script src="js/scan.js"></script>
+<script src="js/views.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

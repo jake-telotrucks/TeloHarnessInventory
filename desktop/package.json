@@ -1,0 +1,69 @@
+{
+  "name": "telo-harness-desktop",
+  "productName": "TELO Harness Inventory",
+  "version": "1.0.0",
+  "description": "TELO Harness Inventory for Windows and Mac",
+  "author": "TELO Trucks",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icon": "node build/make-icon.js",
+    "dist:win": "node build/make-icon.js && electron-builder --win nsis --x64",
+    "dist:mac": "node build/make-icon.js && electron-builder --mac dmg --universal",
+    "release:mac": "bash mac-release.sh"
+  },
+  "devDependencies": {
+    "electron": "^38.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.telotrucks.harness",
+    "productName": "TELO Harness Inventory",
+    "copyright": "TELO Trucks",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "settings.html",
+      "offline.html",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "artifactName": "TELO-Harness-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "TELO Harness Inventory",
+      "uninstallDisplayName": "TELO Harness Inventory",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.business",
+      "icon": "build/icon.png",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "TELO Harness Inventory connects to the TELO Harness Inventory server on the office network."
+      },
+      "notarize": true,
+      "artifactName": "TELO-Harness-${version}.${ext}"
+    },
+    "dmg": {
+      "title": "TELO Harness Inventory ${version}"
+    }
+  }
+}

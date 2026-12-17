@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>TELO Harness Inventory</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#173B2E;color:#fff;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:20px;box-sizing:border-box}
+.card{max-width:440px;text-align:center}
+h1{font-size:22px;margin:0 0 8px}p{margin:0 0 10px;color:rgb(255 255 255 / .75)}
+code{background:rgb(255 255 255 / .12);padding:2px 6px;border-radius:6px}
+.row{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+button{font:inherit;padding:9px 18px;border-radius:10px;border:1px solid rgb(255 255 255 / .4);background:transparent;color:#fff;cursor:pointer}
+button.primary{background:#fff;color:#173B2E;border-color:#fff;font-weight:600}
+</style></head>
+<body><div class="card">
+<h1>Can't reach the TELO Harness Inventory server</h1>
+<p>The app looked for it at <code id="server"></code>.</p>
+<p>Check that this computer is on the office network or the VPN, and that the host PC is switched on.</p>
+<p id="reason" style="font-size:12px;opacity:.6"></p>
+<div class="row"><button class="primary" id="retry">Try again</button><button id="change">Change server address</button></div>
+</div>
+<script>
+const p=new URLSearchParams(location.search);
+document.getElementById('server').textContent=p.get('server')||'';
+document.getElementById('reason').textContent=p.get('reason')||'';
+document.getElementById('retry').onclick=()=>teloSettings.retry();
+document.getElementById('change').onclick=()=>teloSettings.open();
+setInterval(()=>teloSettings.retry(),30000);
+</script>
+</body></html>
