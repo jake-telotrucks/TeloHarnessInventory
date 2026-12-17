@@ -20,7 +20,13 @@ for (const [how, gs] of [['separators', GS], ['no separators', '']]) {
   const b = readBag(build(dk2, gs, gs ? RS : '', gs ? EOT : ''));
   assert.strictEqual(b.mfr, '0334720705', 'newer label, ' + how); assert.strictEqual(b.dist, 'WM1840CT-ND'); assert.strictEqual(b.qty, 25, 'newer label pieces, ' + how);
 }
+/* Digi-Key's current label (their own example): P is the customer reference, 1P the maker's number, 30P the Digi-Key number */
+const cur = ['PC1,C3,C5-7', '1P860010672008', '30P732-8605-1-ND', 'K', '1K84823210', '10K99887766', '9D2402', '1TLOT1234', '11K1', '4LDE', 'Q50', '11ZPICK', '12Z9001234', '13Z999999', '20Z0000000000'];
+for (const [how, gs] of [['separators', GS], ['no separators', '']]) {
+  const b = readBag(build(cur, gs, gs ? RS : '', gs ? EOT : ''));
+  assert.strictEqual(b.mfr, '860010672008', 'current label maker\'s number, ' + how); assert.strictEqual(b.dist, '732-8605-1-ND', 'current label Digi-Key number (30P), ' + how); assert.strictEqual(b.qty, 50, 'current label pieces, ' + how);
+}
 const mouser = readBag(build(['K4500012345', '14K001', '1P33472-0606', 'Q10', '11K012345678', '4LCN', '1VMouser'], GS, RS, EOT));
 assert.strictEqual(mouser.mfr, '33472-0606'); assert.strictEqual(mouser.qty, 10); assert.strictEqual(mouser.from, 'Mouser');
 for (const t of ['33472-0606', 'HB12', '', 'J54', '[)>']) assert.strictEqual(readBag(t), null, `"${t}" is not a label`);
-console.log('Bag labels OK: Digi-Key (5 ways a scanner sends it, and the newer label), Mouser, and plain codes');
+console.log('Bag labels OK: Digi-Key (5 ways a scanner sends it, the newer label and the current one with a customer reference), Mouser, and plain codes');

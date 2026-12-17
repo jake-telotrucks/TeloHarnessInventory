@@ -1,6 +1,6 @@
 /* TELO Harness Inventory: distributor bag labels (Digi-Key, Mouser and other ECIA / ISO 15434 2D labels).
-   The 2D code on a Digi-Key bag holds several fields, each starting with its ID: P (the Digi-Key number), 1P (the maker's part
-   number), Q (pieces in the bag), 1T (lot), 9D (date code), K / 1K / 10K (order numbers)... A scanner in keyboard mode types
+   The 2D code on a Digi-Key bag holds several fields, each starting with its ID: 1P (the maker's part number, the one used here),
+   30P (the Digi-Key number), P (the customer reference; the Digi-Key number when none was given), Q (pieces in the bag), 1T (lot), 9D (date code), K / 1K / 10K (order numbers)... A scanner in keyboard mode types
    them all in one go. Between fields it sends a separator (GS), which reaches the page as Ctrl+] (turned into ␝ by scan.js),
    as an Alt code symbol (↔ ▲ ♦), as the control character itself, or not at all. All of these are read here.
    Pure functions, no page: scripts/test-bags.js checks them in Node. */
@@ -11,7 +11,7 @@ const bagSeps = s => String(s == null ? '' : s)
   .replace(/\{GS\}|<GS>|\x1d|\u2194/gi, BAG_GS).replace(/\{RS\}|<RS>|\x1e|\u25B2/gi, BAG_RS).replace(/\{EOT\}|<EOT>|\x04|\u2666/gi, '');
 /* the fields that can follow a maker's number on a label with no separators, where it ends */
 const BAG_NEXT = [/30P/, /K1K\d/, /K\d*1K\d/, /1K\d/, /10K\d/, /9D\d/, /Q\d+(?=$|11K|4L|11Z|1V|1T|20Z)/, /11K\d/, /4L[A-Z]{2}/, /1T[A-Z0-9]/, /11Z/, /12Z\d/, /13Z\d/, /20Z0/, /1V[A-Z]/];
-/* { mfr: the maker's part number (1P), dist: the distributor's number (P), qty (Q), lot (1T), date (9D), from: 'Digi-Key' | 'Mouser' | '' }
+/* { mfr: the maker's part number (1P), dist: the distributor's number (30P, or P when it is a Digi-Key number), qty (Q), lot (1T), date (9D), from: 'Digi-Key' | 'Mouser' | '' }
    or null when the text is not a bag label */
 function readBag(raw) {
   const s = bagSeps(raw).trim(); if (!/^\[\)>/.test(s)) return null;
@@ -21,7 +21,7 @@ function readBag(raw) {
     /* with separators: each field is its ID (digits, then one letter) and its value */
     for (const f of body.split(BAG_GS)) {
       const m = f.trim().match(/^(\d{0,3}[A-Z])(.*)$/); if (!m) continue; const [, id, v] = m, val = v.trim();
-      if (id === '1P' && !out.mfr) out.mfr = val; else if (id === 'P' && !out.dist) out.dist = val; else if (id === '30P' && !out.dist) out.dist = val;
+      if (id === '1P' && !out.mfr) out.mfr = val; else if (id === '30P') out.dist = val; else if (id === 'P' && !out.dist && /-ND$/i.test(val)) out.dist = val;
       else if (id === 'Q' && !out.qty) out.qty = parseInt(val, 10) || 0; else if (id === '1T') out.lot = val; else if (id === '9D') out.date = val;
       else if (id === '1V' && /mouser/i.test(val)) out.from = 'Mouser';
     }
@@ -29,6 +29,8 @@ function readBag(raw) {
     /* no separators: the Digi-Key number ends in -ND, the maker's number follows 1P and ends where a known field starts */
     const b = body.replace(/^06/, ''); let rest = b;
     const dk = b.match(/^P(.+?-ND)(?=1P)/); if (dk) { out.dist = dk[1]; rest = b.slice(dk[0].length); }
+    else { const p = b.match(/^P(.*?)(?=1P)/); if (p) rest = b.slice(p[0].length); }   /* a customer reference, not a part number */
+    const d30 = b.match(/30P(.+?-ND)/); if (d30) out.dist = d30[1];
     const i = rest.indexOf('1P');
     if (i >= 0) { const tail = rest.slice(i + 2); let end = tail.length;
       for (const re of BAG_NEXT) { const m = tail.slice(1).match(re); if (m && m.index + 1 < end) end = m.index + 1; }
