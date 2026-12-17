@@ -29,6 +29,7 @@ Its data is its own. Nothing is read from TELO Parts, its database or the Master
 - Every write needs the `x-telo: 1` header (CSRF).
 
 ## Before you push
+The repository is **github.com/jake-telotrucks/TeloHarnessInventory** (private). The live folder on the host PC (`C:\TELO\harness-live`) is a clone of `main` that fetches with a read-only deploy key (`C:\TELO\deploy\telo_harness_key`), set up once by `server\windows\setup-github.bat`. On the host PC, `C:\TELO\telo-harness` is a working copy that pushes as jake-telotrucks (`C:\TELO\push-telo-harness.bat` pushes a bundle made elsewhere).
 **Everything pushed to `main` goes live** on the host PC within about 2 minutes (`server/windows/auto-update.ps1` pulls, checks, tests, backs up and restarts; if a step fails, the old version stays live). So always run:
 ```
 npm run check
