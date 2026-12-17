@@ -99,8 +99,15 @@ function renderFind() {
 /* ---------- the part window ---------- */
 function openPart(pn) { if (!part(pn)) return; S.pd = pn; renderPart(); const d = $('#partdlg'); if (!d.open) d.showModal(); }
 function closePart() { pdAutoSave(); S.pd = null; const d = $('#partdlg'); if (d.open) d.close(); if (S.tab === 'scan') focusScan(); }
+/* the part window is redrawn after every save and every change someone else makes: what is being typed, the cursor, an open
+   Details and the scroll position are kept, so a save never pulls the cursor out of a box */
+const PD_BOXES = ['pd-qty', 'pd-bin', 'pd-desc', 'pd-maker', 'pd-written'];
 function renderPart() {
   const d = $('#partdlg'), p = S.pd && part(S.pd); if (!p) { if (d.open) d.close(); S.pd = null; return; }
+  const same = d.open && S.pdShown === p.pn, was = S.pdDefaults || {};
+  const keep = same ? PD_BOXES.map(id => { const el = d.querySelector('#' + id); if (!el) return null; const focus = document.activeElement === el;
+    return focus || el.value !== (was[id] ?? '') ? { id, v: el.value, focus, s: el.selectionStart, e: el.selectionEnd } : null; }).filter(Boolean) : [];
+  const detOpen = same && !!d.querySelector('details.pddet[open]'), top = same ? d.scrollTop : 0;
   const ed = S.me.canEdit, js = usedOn(p.pn), hist = S.log.filter(e => e.pn === p.pn).slice(0, 6);
   d.innerHTML = `<div class="dlghead"><div>${tag(p.bin, 'huge')}${p.bin && binName(p.bin) ? `<div class="muted small" style="margin-top:6px">${esc(binName(p.bin))}</div>` : ''}</div>
       <div style="flex:1;min-width:200px"><div class="lbl">Part number</div><div class="pn big">${esc(p.pn)}</div><div class="muted">${esc(sub(p))}</div></div><button class="btn" data-act="pd-close" aria-label="Close">Close</button></div>
@@ -115,6 +122,10 @@ function renderPart() {
       <div class="row-flex" style="margin-top:10px"><button class="btn" data-act="pd-save">Save details</button><span class="spacer"></span><button class="btn danger" data-act="pd-del">Remove this part</button></div></details>` : ''}
     <div class="lbl" style="margin-top:16px">History</div><ul class="plist">${hist.length ? hist.map(e => `<li><span style="flex:1">${esc(e.note)}${e.undone ? ' <span class="chip none">Undone</span>' : ''}</span><span class="muted small nowrap">${esc(e.who)}, ${esc(ago(e.ts))}</span></li>`).join('') : '<li class="muted">No changes yet.</li>'}</ul>
     <div class="row-flex" style="margin-top:14px"><button class="btn" data-act="pd-label">${S.lblParts.has(p.pn) ? 'Label is queued' : 'Queue its label'}</button><a class="btn" href="${searchUrl([p.maker, written(p) || p.pn].filter(Boolean).join(' '))}" target="_blank" rel="noopener">Image search ↗</a></div>`;
+  S.pdShown = p.pn; S.pdDefaults = { 'pd-qty': '', 'pd-bin': p.bin ? showLoc(p.bin) : '', 'pd-desc': p.desc || '', 'pd-maker': p.maker || '', 'pd-written': p.written || '' };
+  if (detOpen) { const det = d.querySelector('details.pddet'); if (det) det.open = true; }
+  for (const k of keep) { const el = d.querySelector('#' + k.id); if (!el) continue; el.value = k.v; if (k.focus) { el.focus({ preventScroll: true }); try { el.setSelectionRange(k.s, k.e); } catch (er) { /* not a text box */ } } }
+  if (top) d.scrollTop = top;
 }
 /* the PI Harness Master Doc's details for a part: what it is, cost, order status, how it is bought, and where each harness uses it */
 const statusChip = t => `<span class="chip ${/in stock/i.test(t) ? 'ok' : /cart|ordered/i.test(t) ? 'none' : 'warn'}">${esc(t)}</span>`;
@@ -154,7 +165,14 @@ async function pdAutoSave(opts = {}) {
   else if (saved) render();
   return !problem;
 }
-function pdChanged() { if (!S.pd) return; S.pdTyped = pdTyped(); pdStatus('Not saved yet…'); autoLater('pd', () => pdAutoSave(), 1500); }
+/* a bin code typed or scanned is saved the moment it names a bin, unless it could still become a longer one (LVO 1 while
+   LVO 12 exists), then a moment later; a count a moment after typing stops */
+function binReady(v) { const c = normLoc(v); return isBin(c) && ![...S.bins.keys()].some(k => k !== c && k.startsWith(c) && /^[\d.]/.test(k.slice(c.length))); }
+function pdChanged(t) {
+  if (!S.pd) return; S.pdTyped = pdTyped(); pdStatus('Not saved yet…');
+  if (t && t.id === 'pd-bin' && binReady(t.value)) return pdAutoSave();
+  autoLater('pd', () => pdAutoSave(), t && t.id === 'pd-bin' ? 600 : 1500);
+}
 async function pdOp(body, okText) { const r = await op(body); if (!r.ok) { if (!r.quiet) { beep(false); toast(r.msg, 'bad'); } return false; } toast(okText || r.msg); render(); renderHeader(); return true; }
 
 /* ---------- bins ---------- */

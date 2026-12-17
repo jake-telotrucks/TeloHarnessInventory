@@ -240,7 +240,7 @@ const AUTO = new Map();
 function autoLater(k, fn, ms = 1200) { clearTimeout(AUTO.get(k)); AUTO.set(k, setTimeout(() => { AUTO.delete(k); fn(); }, ms)); }
 const autoCancel = k => { clearTimeout(AUTO.get(k)); AUTO.delete(k); };
 function plStatus(X, text, bad) { if (X) X.status = text; const el = $('#pl-status'); if (el && S.pl === X) { el.textContent = text; el.classList.toggle('bad', !!bad); } }
-function plChanged() { if (!S.pl) return; S.pl.dirty = true; plStatus(S.pl, 'Not saved yet…'); autoLater('pl', () => plAutoSave()); }
+function plChanged(k) { if (!S.pl) return; S.pl.dirty = true; plStatus(S.pl, 'Not saved yet…'); if (k === 'bin' && S.pl.bin && binReady(S.pl.bin)) return plAutoSave(); autoLater('pl', () => plAutoSave(), k === 'bin' ? 600 : 1200); }
 async function plAutoSave(opts = {}, X = S.pl) {
   if (!X) return true; autoCancel('pl'); if (!X.dirty) return true; if (X.busy) { X.again = true; return true; }
   const q = String(X.qty).trim(), bin = X.bin ? normLoc(X.bin) : '';
@@ -302,10 +302,10 @@ document.addEventListener('input', e => {
   if (t.id === 'scan') { const now = performance.now(); if (t.value.length <= 1 || now - burst.t1 > 100) { burst.t0 = now; burst.n = 0; } burst.n++; burst.t1 = now; clearTimeout(burst.timer);
     burst.timer = setTimeout(() => { const i = $('#scan'); if (!i) return; const v = i.value, avg = (burst.t1 - burst.t0) / Math.max(1, burst.n - 1); if (v.length >= 3 && burst.n >= 3 && avg < 35) { i.value = ''; onScan(v); showScanned($('#scan'), v); } }, 140); return; }
   if (t.classList && t.classList.contains('invn') && S.invPn) invChanged(t);
-  if ((t.id === 'pd-qty' || t.id === 'pd-bin') && S.pd) pdChanged();
+  if ((t.id === 'pd-qty' || t.id === 'pd-bin') && S.pd) pdChanged(t);
   if (t.dataset && t.dataset.pl && S.pl) plField(t);
   if (t.dataset && t.dataset.nb) { S.nb = S.nb || {}; const k = t.dataset.nb; S.nb[k] = k === 'acr' ? t.value.toUpperCase().replace(/[^A-Z]/g, '') : k === 'name' ? t.value : t.value.replace(/\D/g, ''); S.nb.code = '';
     if (k === 'from' && (+S.nb.to || 0) < (+S.nb.from || 0)) { S.nb.to = S.nb.from; const o = $('[data-nb="to"]'); if (o) o.value = S.nb.to; }
     const N = S.nb, from = +N.from || 0, to = +N.to || from, n = Math.max(0, to - from + 1), b = $('#nb-go'); if (b) b.textContent = n === 1 ? `Create ${N.acr} ${from}` : n > 1 ? `Create ${n} bins: ${N.acr} ${from} to ${N.acr} ${to}` : 'Create bins'; }
 });
-function plField(t) { const k = t.dataset.pl; S.pl[k] = k === 'bin' ? normLoc(t.value) : t.value; plChanged(); }
+function plField(t) { const k = t.dataset.pl; S.pl[k] = k === 'bin' ? normLoc(t.value) : t.value; plChanged(k); }
