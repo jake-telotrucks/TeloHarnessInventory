@@ -123,14 +123,15 @@ document.addEventListener('input', e => {
   if (t.id === 'packq') { S.packQ = t.value.trim(); return renderPack(); }
 });
 /* ---------- scanning one part after another from Find (or Home) ----------
-   Find: Enter (a scan) shows the part's window, and the number stays in the box, highlighted, so the next scan replaces it.
+   Find: Enter (a scan) shows the part in the list, and the number stays in the box, highlighted, so the next scan replaces it.
    A scan made while a part window is open closes it and looks up the new number in the box it came from: on the Find and Home
    tabs that box, on Scan the scan box, elsewhere the part's window straight away. Keys typed into the window's own boxes are
    left alone (except a part number scanned into its count box, which is a scan). */
 function findGo(i) {
   const sc = scanCode(i.value); i.value = sc.code; S.q = sc.code; S.limit = 200; renderFind();
   if (sc.code) { i.dataset.done = '1'; if (document.activeElement === i) i.select(); }
-  const pn = known(sc.code); if (pn) { beep(true); openPart(pn); } else if (sc.code && !allParts().some(p => searchHit(p, sc.code))) beep(false);
+  /* the part shows in the list (tap it to open it); no window pops up, so the next scan can follow straight away */
+  if (sc.code) beep(known(sc.code) || allParts().some(p => searchHit(p, sc.code)) ? true : false);
 }
 const isScanned = v => { v = String(v || '').trim(); return !!v && (!/^\d{1,6}$/.test(v) || (v.length >= 5 && !!known(v))); };
 function searchScan(v) {
