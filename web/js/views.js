@@ -55,7 +55,8 @@ function homeGo() {
   /* a bag label scanned into the box: its maker's part number */
   const sc = scanCode(q); if (sc.bag) { q = sc.code; i.value = q; }
   const pn = known(q), loc = normLoc(q), u = q.toUpperCase().replace(/\s+/g, ''), j = /^\d{1,3}$/.test(u) ? 'J' + u : u;
-  if (pn) { i.value = ''; renderHomeRes(); beep(true); return openPart(pn); }
+  /* the number stays in the box, highlighted: the next scan replaces it */
+  if (pn) { i.value = pn; i.dataset.done = '1'; i.select(); renderHomeRes(); beep(true); return openPart(pn); }
   if (isBin(loc)) { beep(true); S.binOpen = loc; S.binQ = ''; return setTab('bins'); }
   if (jIndex.has(j) && /^J/.test(u)) { S.packQ = j; return setTab('pack'); }
   S.q = q; S.filter = 'all'; setTab('find');
@@ -141,7 +142,8 @@ async function pdAutoSave(opts = {}) {
   let saved = false, problem = '';
   const run = (async () => {
     if (t.qty !== '') {
-      if (!/^\d{1,6}$/.test(t.qty)) problem = 'The count is a whole number. Not saved yet.';
+      if (typeof isScanned === 'function' && isScanned(t.qty) && /\D/.test(t.qty) === false && t.qty.length >= 5) problem = '';
+      else if (!/^\d{1,6}$/.test(t.qty)) problem = 'The count is a whole number. Not saved yet.';
       else if (+t.qty !== p.qty || p.counted === false) { const r = await op({ op: 'count', pn: t.pn, qty: +t.qty }, opts); if (r.ok) { saved = true; const q = $('#pd-qty'); if (q && S.pd === t.pn && q.value.trim() === t.qty) q.value = ''; } else if (!r.quiet) problem = r.msg; }
     }
     if (t.bin !== null) { const c = t.bin ? normLoc(t.bin) : '', now = (part(t.pn) || p).bin;

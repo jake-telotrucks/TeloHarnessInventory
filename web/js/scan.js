@@ -29,7 +29,10 @@ const HINT = {
   place: 'Scan or type a part number that is not in the list yet. Enter its count, scan or pick its bin, then save and print its label.',
   newbin: 'Give the bins their letters and numbers (HB 1 to HB 24), or scan a bin label that is not a bin yet. Then print the labels.'
 };
-const focusScan = () => { const i = $('#scan'); if (i) i.focus(); };
+/* the scan box keeps the last number scanned, highlighted, so the next scan simply replaces it (main.js clears a box marked
+   done on the next key) */
+const focusScan = () => { const i = $('#scan'); if (i) { i.focus(); if (i.dataset.done && i.value) i.select(); } };
+function showScanned(i, raw) { if (!i) return; const c = scanCode(raw).code; i.value = c; if (c) { i.dataset.done = '1'; if (document.activeElement === i) i.select(); } else delete i.dataset.done; }
 function setMode(m) {
   if (m !== S.mode) { saveOpenWork(); S.pend = null; S.invPn = null; S.pl = null; S.holdBin = null; S.last = null; S.nbMade = null; }
   S.mode = m; LS.set('th_mode', m); renderScan(); focusScan();
@@ -283,7 +286,7 @@ document.addEventListener('keydown', e => {
     if (sep) { e.preventDefault(); t.setRangeText(sep, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', { bubbles: true })); return; }
     if ((e.key === 'd' || e.key === 'D') && /^\[\)>/.test(t.value)) { e.preventDefault(); return; }
   }
-  if (t.id === 'scan' && (e.key === 'Enter' || e.key === 'Tab')) { if (e.key === 'Tab' && !t.value) return; e.preventDefault(); clearTimeout(burst.timer); const v = t.value; t.value = ''; onScan(v); return; }
+  if (t.id === 'scan' && (e.key === 'Enter' || e.key === 'Tab')) { if (e.key === 'Tab' && !t.value) return; e.preventDefault(); clearTimeout(burst.timer); const v = t.value; t.value = ''; onScan(v); showScanned($('#scan'), v); return; }
   /* a count box: Enter saves it. A part label scanned into it by mistake is handled as a scan, and the box goes back to its number. */
   if (t.classList && t.classList.contains('invn') && e.key === 'Enter') { e.preventDefault(); const v = t.value.trim();
     if (!/^\d{1,6}$/.test(v) || (v.length >= 5 && known(v))) { t.value = String((part(S.invPn) || {}).qty ?? ''); t.blur(); onScan(v); return; } saveInv(); return; }
@@ -297,7 +300,7 @@ document.addEventListener('change', e => { const t = e.target; if ((t.id === 'pd
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'scan') { const now = performance.now(); if (t.value.length <= 1 || now - burst.t1 > 100) { burst.t0 = now; burst.n = 0; } burst.n++; burst.t1 = now; clearTimeout(burst.timer);
-    burst.timer = setTimeout(() => { const i = $('#scan'); if (!i) return; const v = i.value, avg = (burst.t1 - burst.t0) / Math.max(1, burst.n - 1); if (v.length >= 3 && burst.n >= 3 && avg < 35) { i.value = ''; onScan(v); } }, 140); return; }
+    burst.timer = setTimeout(() => { const i = $('#scan'); if (!i) return; const v = i.value, avg = (burst.t1 - burst.t0) / Math.max(1, burst.n - 1); if (v.length >= 3 && burst.n >= 3 && avg < 35) { i.value = ''; onScan(v); showScanned($('#scan'), v); } }, 140); return; }
   if (t.classList && t.classList.contains('invn') && S.invPn) invChanged(t);
   if ((t.id === 'pd-qty' || t.id === 'pd-bin') && S.pd) pdChanged();
   if (t.dataset && t.dataset.pl && S.pl) plField(t);

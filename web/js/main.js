@@ -122,10 +122,42 @@ document.addEventListener('input', e => {
   if (t.id === 'lblq') return later(() => { S.lblQ = t.value; renderLabels(); });
   if (t.id === 'packq') { S.packQ = t.value.trim(); return renderPack(); }
 });
+/* ---------- scanning one part after another from Find (or Home) ----------
+   Find: Enter (a scan) shows the part's window, and the number stays in the box, highlighted, so the next scan replaces it.
+   A scan made while a part window is open closes it and looks up the new number in the box it came from: on the Find and Home
+   tabs that box, on Scan the scan box, elsewhere the part's window straight away. Keys typed into the window's own boxes are
+   left alone (except a part number scanned into its count box, which is a scan). */
+function findGo(i) {
+  const sc = scanCode(i.value); i.value = sc.code; S.q = sc.code; S.limit = 200; renderFind();
+  if (sc.code) { i.dataset.done = '1'; if (document.activeElement === i) i.select(); }
+  const pn = known(sc.code); if (pn) { beep(true); openPart(pn); } else if (sc.code && !allParts().some(p => searchHit(p, sc.code))) beep(false);
+}
+const isScanned = v => { v = String(v || '').trim(); return !!v && (!/^\d{1,6}$/.test(v) || (v.length >= 5 && !!known(v))); };
+function searchScan(v) {
+  if (S.tab === 'scan') { onScan(v); showScanned($('#scan'), v); return; }
+  const id = S.tab === 'home' ? 'homeq' : S.tab === 'find' ? 'findq' : '', i = id && $('#' + id);
+  if (i) { i.value = v; delete i.dataset.done; i.focus(); return id === 'homeq' ? homeGo() : findGo(i); }
+  const c = scanCode(v).code, pn = known(c); if (pn) { beep(true); openPart(pn); } else { beep(false); toast(`${c} is not a part here`, 'bad'); }
+}
+const dlgScan = { buf: '', t0: 0, t1: 0, timer: 0 };
+document.addEventListener('keydown', e => {
+  const d = $('#partdlg'), t = e.target; if (!d.open) { dlgScan.buf = ''; return; }
+  if (t.matches && t.matches('input,textarea,select')) return;
+  const sep = e.ctrlKey && (e.key === ']' || e.code === 'BracketRight') ? BAG_GS : e.ctrlKey && (e.key === '^' || (e.shiftKey && e.code === 'Digit6')) ? BAG_RS : '';
+  if (e.ctrlKey && (e.key === 'd' || e.key === 'D') && dlgScan.buf) { e.preventDefault(); return; }
+  const finish = () => { clearTimeout(dlgScan.timer); const v = dlgScan.buf; dlgScan.buf = ''; if (v.trim()) { closePart(); searchScan(v); } };
+  if ((e.key === 'Enter' || e.key === 'Tab') && dlgScan.buf) { e.preventDefault(); e.stopPropagation(); return finish(); }
+  if (sep || (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey)) {
+    e.preventDefault(); const now = performance.now(); if (!dlgScan.buf) dlgScan.t0 = now; dlgScan.t1 = now; dlgScan.buf += sep || e.key;
+    /* a scanner set to send no Enter: a fast burst that stops is a scan */
+    clearTimeout(dlgScan.timer); dlgScan.timer = setTimeout(() => { const n = dlgScan.buf.length; if (n >= 3 && (dlgScan.t1 - dlgScan.t0) / Math.max(1, n - 1) < 35) finish(); }, 160);
+  }
+}, true);
+
 /* ---------- search boxes: a clear button, and each new number replaces the last ----------
    After Enter (or a scan, which ends in Enter) the box's text is marked done: the next number typed or scanned replaces it
    instead of being added on the end. Backspace or the arrow keys keep it to change it. The × button and Esc clear it. */
-const SEARCH_IDS = ['homeq', 'findq', 'binq', 'packq', 'lblq'];
+const SEARCH_IDS = ['scan', 'homeq', 'findq', 'binq', 'packq', 'lblq'];
 function wrapSearch() {
   for (const id of SEARCH_IDS) { const i = document.getElementById(id); if (!i || i.parentElement.classList.contains('qbox')) continue;
     const w = document.createElement('span'); w.className = 'qbox' + (i.classList.contains('inp') ? ' small' : ''); i.replaceWith(w); w.appendChild(i);
@@ -140,7 +172,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape' && t.value) { e.preventDefault(); return clearSearch(t); }
   /* Enter: marked done after the box's own Enter handling below has run */
-  if (e.key === 'Enter') setTimeout(() => { const i = document.getElementById(t.id); if (i && i.value) { i.dataset.done = '1'; i.select(); } }, 0);
+  if (e.key === 'Enter') setTimeout(() => { const i = document.getElementById(t.id); if (i && i.value) { i.dataset.done = '1'; if (document.activeElement === i) i.select(); } }, 0);
 }, true);
 document.addEventListener('keydown', e => {
   const t = e.target; if (e.key === 'Escape' && t.id === 'findq' && t.value) { t.value = ''; S.q = ''; return renderFind(); }
@@ -148,11 +180,14 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (t.id === 'homeq') { e.preventDefault(); return homeGo(); }
   /* a scanner on the Find box: the exact part opens */
-  if (t.id === 'findq') { e.preventDefault(); const sc = scanCode(t.value); if (sc.bag) { t.value = sc.code; S.q = sc.code; renderFind(); } const pn = known(sc.code); if (pn) { beep(true); openPart(pn); } return; }
+  if (t.id === 'findq') { e.preventDefault(); return findGo(t); }
+  /* a part label scanned into the count box is a scan, never a count */
+  if (t.id === 'pd-qty' && isScanned(t.value)) { e.preventDefault(); const v = t.value; t.value = ''; S.pdTyped = null; autoCancel('pd'); closePart(); return searchScan(v); }
   if (t.id === 'pd-qty' || t.id === 'pd-bin') { e.preventDefault(); return pdAutoSave(); }
   if (t.id === 'bin-name') { e.preventDefault(); return $('[data-act="bin-rename"]').click(); }
 });
-$('#partdlg').addEventListener('close', () => { if (S.pd) pdAutoSave(); S.pd = null; if (S.tab === 'scan') focusScan(); });
+/* the close event comes a moment after closing: if another part's window was opened meanwhile (a scan), it stays */
+$('#partdlg').addEventListener('close', () => { if ($('#partdlg').open) return; if (S.pd) pdAutoSave(); S.pd = null; if (S.tab === 'scan') focusScan(); });
 /* a click on the dimmed page around the part window closes it */
 $('#partdlg').addEventListener('click', e => { const d = e.currentTarget; if (e.target !== d) return; const r = d.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return; closePart(); });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (S.me && RENDER[h] && h !== S.tab) setTab(h, true); });
