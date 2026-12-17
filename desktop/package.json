@@ -1,7 +1,7 @@
 {
   "name": "telo-harness-desktop",
   "productName": "TELO Harness Inventory",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "TELO Harness Inventory for Windows and Mac",
   "author": "TELO Trucks",
   "private": true,

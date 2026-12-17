@@ -54,4 +54,4 @@ Copy the installer into the server's downloads folder on the host PC (`DOWNLOADS
 It shows on `/download` straight away, and the apps offer it as an update. The page is TELO Parts' download page with this app's name and features (`web/download.html`, pictures in `web/download/`). Installers can only be added at the host PC: the apps install what is offered there, so nothing can be uploaded through the site.
 
 ## The icon
-`node build/make-icon.js` draws it (no packages needed): the white TELO mark on TELO green with a short leaf-green barcode, as `build/icon.png` for the installers and `../web/assets/app-icon.png` for the site.
+The white TELO mark on TELO green with a small leaf-green wiring harness under it. The design is `build/icon.svg`; its pictures are kept in the repository, made from the SVG in a browser so they match it exactly: `build/icon.png` (1024 px, for the installers), `web/assets/app-icon.png` and `web/download/app-icon.png` (256 px, the site and the download page). To change it, edit the SVG and render those three again. `node build/make-icon.js` (run before every build) checks they are there and the right size.
