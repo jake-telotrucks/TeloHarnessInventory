@@ -89,6 +89,8 @@ The same kind of app as TELO Parts': a window onto this server, with its own ico
 
 See `desktop/README.md` for signing the Mac app with TELO's Developer ID, building on your own machine, and how the app finds the server.
 
+**Updates, like any app:** change `desktop/` (and its `version`), push, and the rest happens by itself. GitHub builds both installers into the release `app-v<version>`; the host PC's `server\windows\fetch-installers.ps1` (run by the "TELO Harness push" task as Jake, at most every 5 minutes, with this PC's GitHub sign-in) downloads them into `downloads\` after checking GitHub's sha256; the installed apps find the new version when they open and every 6 hours. Windows installs it on the next restart; a Mac shows where to download it. Log: `logs\fetch-installers.log`.
+
 ## Scanners and labels
 Any USB or Bluetooth scanner in keyboard mode works, with no driver, the same as for TELO Parts. For a Zebra DS2208 or DS2278, scan the "Add an Enter key" barcode from its Quick Start Guide. Scans without Enter are caught too.
 
