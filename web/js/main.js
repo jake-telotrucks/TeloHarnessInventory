@@ -187,6 +187,20 @@ function wrapSearch() {
     const w = document.createElement('span'); w.className = 'qbox' + (i.classList.contains('inp') ? ' small' : ''); i.replaceWith(w); w.appendChild(i);
     w.insertAdjacentHTML('beforeend', `<button type="button" class="qclear" data-act="qclear" data-for="${id}" aria-label="Clear the search" title="Clear">×</button>`); }
 }
+/* a scan is told apart from typing by speed: when the first three keys of a new run come faster than a person types (under
+   35 ms apart), the run is a scan and whatever was in the box before it is dropped, so the box holds only the new number */
+const ks = { id: '', last: 0, gaps: [], pre: null, scan: false };
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t || !SEARCH_IDS.includes(t.id) || t.id === 'scan') return;
+  if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) { if (e.key !== 'Shift') { ks.id = ''; } return; }
+  const now = performance.now(), gap = now - ks.last;
+  if (ks.id !== t.id || gap > 300) { ks.id = t.id; ks.gaps = []; ks.scan = false; ks.pre = t.value.slice(0, t.selectionStart) === t.value && t.selectionEnd === t.value.length && t.selectionStart === t.value.length ? t.value : null; }
+  else { ks.gaps.push(gap); if (!ks.scan && ks.gaps.length === 2 && ks.gaps.every(g => g < 35)) { ks.scan = true;
+    /* the box now holds what was there before plus the scan's first two characters: keep only those two */
+    if (ks.pre && t.value.length === ks.pre.length + 2 && t.value.startsWith(ks.pre)) { t.value = t.value.slice(ks.pre.length); t.setSelectionRange(t.value.length, t.value.length); }
+  } }
+  ks.last = now;
+}, true);
 function clearSearch(i) { if (!i) return; i.value = ''; delete i.dataset.done; i.dispatchEvent(new Event('input', { bubbles: true })); if (i.id === 'findq') { S.q = ''; renderFind(); } i.focus(); }
 document.addEventListener('keydown', e => {
   const t = e.target; if (!t || !SEARCH_IDS.includes(t.id)) return;
