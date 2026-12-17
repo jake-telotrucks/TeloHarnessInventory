@@ -3,7 +3,7 @@
    a newer Digi-Key label with a 30P field; a Mouser label; and text that is not a label. Run: node scripts/test-bags.js */
 'use strict';
 const assert = require('assert');
-const { readBag } = require('../web/js/bags');
+const { readBag, mouserMfr } = require('../web/js/bags');
 const GS = '\x1d', RS = '\x1e', EOT = '\x04';
 const dk = ['P296-6501-1-ND', '1PCD74HC4067M96', 'K', '1K60140010', '10K72057830', '9D1347', '1TS1347HB6', '11K1', '4LMY', 'Q5', '11ZPICK', '12Z3149022', '13Z119961', '20Z0000000000000000'];
 const dk2 = ['PWM1840CT-ND', '1P0334720705', '30PWM1840CT-ND', 'K', '1K75012345', '10K89012345', '9D2345', '1TAB12345', '11K1', '4LUS', 'Q25', '11ZPICK', '12Z1234567', '13Z123456', '20Z00000'];
@@ -29,4 +29,8 @@ for (const [how, gs] of [['separators', GS], ['no separators', '']]) {
 const mouser = readBag(build(['K4500012345', '14K001', '1P33472-0606', 'Q10', '11K012345678', '4LCN', '1VMouser'], GS, RS, EOT));
 assert.strictEqual(mouser.mfr, '33472-0606'); assert.strictEqual(mouser.qty, 10); assert.strictEqual(mouser.from, 'Mouser');
 for (const t of ['33472-0606', 'HB12', '', 'J54', '[)>']) assert.strictEqual(readBag(t), null, `"${t}" is not a label`);
-console.log('Bag labels OK: Digi-Key (5 ways a scanner sends it, the newer label and the current one with a customer reference), Mouser, and plain codes');
+/* Mouser numbers from a bag's first bar code */
+assert.deepStrictEqual(mouserMfr('571-5-963715-1-CT'), { mfr: '5-963715-1', packed: true }, 'TE at Mouser, cut tape');
+assert.deepStrictEqual(mouserMfr('538-43914-1104'), { mfr: '43914-1104', packed: false }, 'Molex at Mouser');
+assert.strictEqual(mouserMfr('33472-0606'), null, 'a maker\'s number with no Mouser code'); assert.strictEqual(mouserMfr('12065425'), null);
+console.log('Bag labels OK: Digi-Key (5 ways a scanner sends it, the newer label and the current one with a customer reference), Mouser (2D label and first-line number), and plain codes');

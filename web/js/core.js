@@ -54,7 +54,11 @@ const part = pn => S.parts.get(pn);
 /* a scanned code as the part it means: a distributor bag label (bags.js) is read for its maker's number (1P), or its
    distributor number (P) when only that is a part here; anything else is used as it is. { code, bag } */
 function scanCode(raw) {
-  const bag = readBag(raw); if (!bag) return { code: String(raw || '').trim(), bag: null };
+  const bag = readBag(raw);
+  if (!bag) { const c = String(raw || '').trim(), mo = c && !known(c) ? mouserMfr(c) : null;
+    /* a Mouser bag's first bar code (571-5-963715-1-CT): the maker's number in it */
+    if (mo && (known(mo.mfr) || mo.packed || (S.mk && (S.mk.has(key(mo.mfr)) || S.ma.has(key(mo.mfr)))))) return { code: known(mo.mfr) || mo.mfr, bag: { mfr: mo.mfr, dist: c, qty: 0, lot: '', date: '', from: 'Mouser' } };
+    return { code: c, bag: null }; }
   const code = (bag.mfr && known(bag.mfr)) || (bag.dist && known(bag.dist)) || bag.mfr || bag.dist;
   return { code, bag };
 }

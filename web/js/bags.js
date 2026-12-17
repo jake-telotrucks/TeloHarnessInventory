@@ -40,4 +40,9 @@ function readBag(raw) {
   if (!out.from && /-ND$/i.test(out.dist)) out.from = 'Digi-Key';
   return out.mfr || out.dist ? out : null;
 }
-if (typeof module !== 'undefined') module.exports = { readBag, bagSeps, BAG_GS };
+/* a Mouser number, from the bar code on the first line of a Mouser bag: their 3-digit maker code (571 TE, 538 Molex...), the
+   maker's number, and sometimes a packaging ending (-CT cut tape, -TR reel). Gives the maker's number, or '' when it isn't one.
+   scanCode (core.js) only uses it when that number is a part here, is in the master doc, or the packaging ending shows it is
+   Mouser's, so a maker's number that starts with three digits and a dash (Hirschmann 807-445-501) is never cut. */
+function mouserMfr(code) { const m = String(code || '').trim().match(/^(\d{3})-(.+?)(-(?:CT|TR|CUT|REEL))?$/i); return m && /[A-Z0-9]/i.test(m[2]) ? { mfr: m[2], packed: !!m[3] } : null; }
+if (typeof module !== 'undefined') module.exports = { readBag, bagSeps, BAG_GS, mouserMfr };
