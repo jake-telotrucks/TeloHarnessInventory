@@ -339,3 +339,6 @@ dialog::backdrop{background:rgb(10 25 20 / .55)}
 .docbox .tablewrap{margin-top:12px}
 .doctable{font-size:14px}
 @media (max-width:640px){.docfacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* auto-save: what was saved, quietly, next to the boxes */
+.autosave{font-size:13px;color:var(--ink-2);margin-left:4px}.autosave.bad{color:var(--out);font-weight:600}

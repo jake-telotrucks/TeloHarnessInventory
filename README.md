@@ -96,6 +96,11 @@ Any USB or Bluetooth scanner in keyboard mode works, with no driver, the same as
 - A **bin label** holds the bin code. Bin codes are letters and a number, like `HB12` or `HB12.3`, the same shape as TELO Parts' shelves and bins. A bin code can't also be a part number, so a scan is never ambiguous.
 - Use different letters from TELO Parts' shelves for these bins, so nobody mixes up the two systems' labels. The two apps don't share data: a TELO Parts label means nothing here unless the same code was made here.
 
+
+**Digi-Key and Mouser bags.** Scan the 2D code on the bag label in any mode or search box: the app reads the maker's part number (the `1P` field) and uses that part, or the Digi-Key number (`P`) if only that is a part here. The result shows the bag's quantity. In New part, a new part starts with the bag's quantity. Scanners in keyboard mode send the separators inside the code in different ways (Ctrl+], Alt codes, or none); all of them work (`web/js/bags.js`, checked by `scripts/test-bags.js`).
+
+**Saving.** Pieces and bins save by themselves: in New part and Fix counts a moment after typing stops, at once when a bin is scanned or picked, and in the part window on Enter or leaving the box. Anything typed is also saved when the panel or window is closed, another part is scanned, the mode or tab changes, or the app is closed. Undo takes any of it back.
+
 ## Data and backups
 Everything is in `data/db.json`: parts, bins, people, and Activity (the newest 5,000 entries). Backups go to `data/backups` nightly and before each update. To restore: stop the server, copy a `db-*.json` back to `data/db.json`, start it again. If `db.json` can't be read at start, the newest good backup is loaded instead.
 

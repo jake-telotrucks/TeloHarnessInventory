@@ -31,18 +31,20 @@ const HINT = {
 };
 const focusScan = () => { const i = $('#scan'); if (i) i.focus(); };
 function setMode(m) {
-  if (m !== S.mode) { S.pend = null; S.invPn = null; S.pl = null; S.holdBin = null; S.last = null; S.nbMade = null; }
+  if (m !== S.mode) { saveOpenWork(); S.pend = null; S.invPn = null; S.pl = null; S.holdBin = null; S.last = null; S.nbMade = null; }
   S.mode = m; LS.set('th_mode', m); renderScan(); focusScan();
 }
 /* the "This session" list keeps each scan with the mode it was made in, and shows only the current mode's */
 function pushRecent(ok, text) { S.recent.unshift({ ok, text, t: Date.now(), mode: S.mode }); S.recent = S.recent.slice(0, 200); }
 
 function onScan(raw) {
-  const code = String(raw || '').trim(); if (!code) return;
+  /* a Digi-Key (or Mouser) bag: its maker's part number is the code */
+  const sc = scanCode(raw), code = sc.code; if (!code) return; S.bag = sc.bag;
+  if (sc.bag) pushRecent(true, `${bagNote(sc.bag)}: maker's number ${sc.bag.mfr || '(none)'}${sc.bag.dist ? `, ${sc.bag.from || 'distributor'} ${sc.bag.dist}` : ''}`);
   const pn = known(code), loc = pn ? null : normLoc(code), isL = !!loc && isBin(loc);
   if (S.mode === 'take') { if (pn) return takeOne(pn); if (isL) { beep(false); toast(`Scan a part label to ${S.takeDir === 'add' ? 'add' : 'take'} pieces`, 'bad'); return; } }
   if (S.mode === 'inv') {
-    if (pn) { S.invPn = pn; S.last = null; beep(true); pushRecent(true, `${pn}: count open`); renderScan(); setTimeout(() => { const i = $('.invn'); if (i) { i.focus(); i.select(); } }, 30); return; }
+    if (pn) { saveOpenWork(); S.invPn = pn; S.last = null; beep(true); pushRecent(true, `${pn}: count open`); renderScan(); setTimeout(() => { const i = $('.invn'); if (i) { i.focus(); i.select(); } }, 30); return; }
     if (isL) { beep(false); toast('Scan a part label to change its count', 'bad'); return; } }
   if (S.mode === 'tobin') {
     if (S.holdBin) { const H = S.holdBin;
@@ -52,9 +54,9 @@ function onScan(raw) {
     if (pn) { S.pend = { pn, at: Date.now() }; beep(true); S.last = { type: 'part', pn, res: { ok: true, info: true, msg: 'Now scan the bin label it lives in.' } }; pushRecent(true, `${pn}: scan the bin next`); renderScan(); return; }
     if (isL) { const p2 = S.pend.pn; S.pend = null; partToBin(p2, loc); return; } }
   if (S.mode === 'place') {
-    if (isL && S.pl) { S.pl.bin = loc; beep(true); pushRecent(true, `${S.pl.pn}: ${showLoc(loc)}`); renderScan(); return; }
+    if (isL && S.pl) { S.pl.bin = loc; S.pl.dirty = true; beep(true); pushRecent(true, `${S.pl.pn}: ${showLoc(loc)}`); renderScan(); plAutoSave(); return; }
     if (isL) { beep(false); toast('Scan or type the part number first', 'bad'); return; }
-    plStart(pn || code); return; }
+    saveOpenWork(); plStart(pn || code); return; }
   if (S.mode === 'newbin' && !pn && !isL && looksLikeBin(loc)) { const [acr, n] = locKey(loc); S.nb = { ...(S.nb || {}), acr, from: String(n), to: String(n), code: loc.includes('.') ? loc : '' }; S.nbMade = null; S.last = null; beep(true); renderScan(); return; }
   if (pn) { beep(true); S.last = { type: 'part', pn, res: null }; pushRecent(true, `${pn}: ${part(pn).qty} in ${part(pn).bin ? showLoc(part(pn).bin) : 'no bin'}`); renderScan(); return; }
   if (isL) { beep(true); S.last = { type: 'loc', loc, res: null }; pushRecent(true, `Bin ${showLoc(loc)}: ${plural(partsIn(loc).length, 'part')}`); renderScan(); return; }
@@ -87,11 +89,11 @@ function invPanel() {
   const p = part(S.invPn); if (!p) return '';
   return `<div class="panel invpanel" style="--mc:${SMODE.inv.c}"><div class="head">${tag(p.bin, 'big')}<div style="flex:1;min-width:180px"><div class="pn">${esc(p.pn)}</div><div class="muted small">${esc(sub(p))}</div></div>${qtyChips(p)}</div>
     <div class="invrow"><span class="muted">Counted pieces</span><button class="btn round" data-act="inv-step" data-d="-1" aria-label="One fewer">−</button><input class="invn" inputmode="numeric" autocomplete="off" value="${p.qty}" aria-label="Counted pieces of ${esc(p.pn)}"><button class="btn round" data-act="inv-step" data-d="1" aria-label="One more">+</button>
-      <button class="btn primary big" data-act="inv-save">Save count</button><button class="btn" data-act="inv-cancel">Cancel</button></div>
+      <button class="btn primary big" data-act="inv-save">Done</button><span class="autosave" id="inv-status">The count saves by itself as you type it.</span></div>
     <p class="muted small" style="margin:10px 0 0">The count now is ${p.qty}${p.counted === false ? ', from the sheet and not confirmed' : ''}. Saving marks it as counted.</p></div>`;
 }
 async function saveInv() {
-  const i = $('.invn'), pn = S.invPn; if (!i || !pn || !guard()) return; const v = i.value.trim();
+  const i = $('.invn'), pn = S.invPn; if (!i || !pn || !guard()) return; const v = i.value.trim(); autoCancel('inv'); S.invTyped = null;
   if (!/^\d{1,6}$/.test(v)) { beep(false); toast('Type the count as a whole number', 'bad'); i.focus(); return; }
   const r = await op({ op: 'count', pn, qty: +v });
   if (!r.ok) { if (!r.quiet) { beep(false); toast(r.msg, 'bad'); } return; }
@@ -127,21 +129,23 @@ function plStart(code) {
   if (p) S.pl = { pn, isNew: false, qty: String(p.qty), bin: p.bin, desc: p.desc || '', maker: p.maker || '' };
   else { code = String(code).trim().toUpperCase(); if (!/^[A-Z0-9][A-Z0-9 ._\-/+#]{0,39}$/.test(code) || !key(code)) { beep(false); toast('A part number is letters, digits and - . / + # characters', 'bad'); return; }
     if (isBin(normLoc(code))) { beep(false); toast(`${code} is a bin, not a part`, 'bad'); return; }
-    S.pl = { pn: code, isNew: true, qty: '', bin: (S.holdBin && S.holdBin.loc) || '', desc: '', maker: '' }; }
+    S.pl = { pn: code, isNew: true, qty: S.bag && S.bag.qty ? String(S.bag.qty) : '', bin: (S.holdBin && S.holdBin.loc) || '', desc: '', maker: '' }; }
   S.last = null; beep(true); pushRecent(true, p ? `${pn}: already a part, open to change` : `${S.pl.pn}: new part`); renderScan();
   setTimeout(() => { const i = $('[data-pl="qty"]'); if (i) { i.focus(); i.select(); } }, 30);
 }
 function placePanel() {
   const X = S.pl; if (!X) return '';
-  return `<div class="panel invpanel" style="--mc:${SMODE.place.c}"><div class="head">${tag(X.bin, 'big')}<div style="flex:1;min-width:180px"><div class="pn">${esc(X.pn)}</div><div class="muted small">${X.isNew ? 'New part number' : 'Already a part here: change what is wrong, then save'}</div></div><button class="btn" data-act="pl-cancel">Cancel</button></div>
+  return `<div class="panel invpanel" style="--mc:${SMODE.place.c}"><div class="head">${tag(X.bin, 'big')}<div style="flex:1;min-width:180px"><div class="pn">${esc(X.pn)}</div><div class="muted small">${X.isNew ? 'New part number' : 'Already a part here: change what is wrong, then save'}</div></div><button class="btn" data-act="pl-cancel">Done</button></div>
     <div class="formgrid"><label class="field">Pieces<input class="inp" data-pl="qty" inputmode="numeric" autocomplete="off" value="${esc(X.qty)}" placeholder="0"></label>
       <label class="field">Bin<input class="inp" data-pl="bin" list="binlist" autocomplete="off" value="${esc(X.bin ? showLoc(X.bin) : '')}" placeholder="${S.bins.size ? 'Scan the bin label, or type it' : 'No bins yet'}"></label>
       <label class="field wide">Description<input class="inp" data-pl="desc" maxlength="200" autocomplete="off" value="${esc(X.desc)}" placeholder="What it is (optional)"></label>
       <label class="field">Maker<input class="inp" data-pl="maker" maxlength="60" autocomplete="off" value="${esc(X.maker)}" placeholder="Optional"></label></div>
-    <div class="row-flex" style="margin-top:14px"><button class="btn primary big" data-act="pl-save" data-lbl="1">Save and queue its label</button><button class="btn big" data-act="pl-save">Save</button></div></div>`;
+    <div class="row-flex" style="margin-top:14px"><button class="btn primary big" data-act="pl-save" data-lbl="1">Done, queue its label</button><button class="btn big" data-act="pl-save">Done</button><span class="autosave" id="pl-status">${esc(X.status || 'Pieces and bin save by themselves as you type them.')}</span></div></div>`;
 }
 async function plSave(queue) {
-  const X = S.pl; if (!X || !guard()) return;
+  const X = S.pl; if (!X || !guard()) return; autoCancel('pl');
+  /* nothing to save (already saved by itself): just close */
+  if (!X.dirty && !X.isNew) { if (queue) S.lblParts.add(X.pn); S.pl = null; beep(true); S.last = { type: 'part', pn: X.pn, res: { ok: true, msg: `${X.pn} saved.${queue ? ' Its label is waiting on the Labels tab.' : ''}` } }; renderScan(); renderHeader(); focusScan(); return; }
   if (X.qty !== '' && !/^\d{1,6}$/.test(String(X.qty).trim())) { beep(false); toast('Pieces is a whole number', 'bad'); return; }
   const bin = X.bin ? normLoc(X.bin) : ''; if (bin && !isBin(bin)) { beep(false); toast(`${showLoc(bin)} is not a bin yet`, 'bad'); return; }
   const r = await op({ op: 'part', pn: X.pn, bin, desc: X.desc, maker: X.maker, ...(String(X.qty).trim() !== '' ? { qty: +X.qty } : {}) });
@@ -193,7 +197,7 @@ function partCard(p, res) {
   return `<div class="panel">${flash(res)}<div class="head"><div>${tag(p.bin, 'huge')}${p.bin && binName(p.bin) ? `<div class="muted small" style="margin-top:6px">${esc(binName(p.bin))}</div>` : ''}</div>
     <div style="flex:1;min-width:200px"><div class="pn">${esc(p.pn)}</div><div class="desc">${esc(p.desc || '')}</div><div class="muted small">${esc([p.maker, written(p)].filter(Boolean).join(' · '))}</div></div><button class="btn" data-act="part" data-pn="${esc(p.pn)}">Open</button></div>
     <div class="qtys"><div><b>${p.qty}</b><span>On hand</span></div><div><b>${p.bin ? esc(showLoc(p.bin)) : '–'}</b><span>Bin</span></div><div><b>${js.length || '–'}</b><span>${js.length === 1 ? 'J number uses it' : 'J numbers use it'}</span></div></div>
-    ${qtyChips(p) ? `<div class="chips" style="margin-top:12px">${qtyChips(p)}</div>` : ''}</div>`;
+    ${qtyChips(p) || S.bag ? `<div class="chips" style="margin-top:12px">${qtyChips(p)}${S.bag ? `<span class="chip none" title="Read from the bag's 2D code">${esc(bagNote(S.bag))}${S.bag.dist ? ' · ' + esc(S.bag.dist) : ''}</span>` : ''}</div>` : ''}</div>`;
 }
 function binCard(loc, res) {
   const ps = partsIn(loc);
@@ -225,11 +229,60 @@ function renderScan() {
   $('#recent').innerHTML = RC.length ? RC.map(r => `<li><span class="${r.ok ? 'ok-t' : 'bad-t'}" aria-label="${r.ok ? 'OK' : 'Problem'}">${r.ok ? '✓' : '✕'}</span><span style="flex:1">${esc(r.text)}</span><span class="muted small">${new Date(r.t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span></li>`).join('') : '<li class="muted">Nothing scanned in this mode yet.</li>';
 }
 
+/* ---------- auto-save: pieces and bins typed in are saved by themselves ----------
+   New part saves a moment after typing stops, at once when a bin is scanned or picked, and when it is closed, another part
+   is scanned, the mode or tab changes, or the window is hidden or closed. Fix counts and the part window do the same for
+   their count and bin. Nothing is saved for a new part until it has pieces, a bin or details. Undo still takes it back. */
+const AUTO = new Map();
+function autoLater(k, fn, ms = 1200) { clearTimeout(AUTO.get(k)); AUTO.set(k, setTimeout(() => { AUTO.delete(k); fn(); }, ms)); }
+const autoCancel = k => { clearTimeout(AUTO.get(k)); AUTO.delete(k); };
+function plStatus(X, text, bad) { if (X) X.status = text; const el = $('#pl-status'); if (el && S.pl === X) { el.textContent = text; el.classList.toggle('bad', !!bad); } }
+function plChanged() { if (!S.pl) return; S.pl.dirty = true; plStatus(S.pl, 'Not saved yet…'); autoLater('pl', () => plAutoSave()); }
+async function plAutoSave(opts = {}, X = S.pl) {
+  if (!X) return true; autoCancel('pl'); if (!X.dirty) return true; if (X.busy) { X.again = true; return true; }
+  const q = String(X.qty).trim(), bin = X.bin ? normLoc(X.bin) : '';
+  if (X.isNew && q === '' && !bin && !X.desc && !X.maker) return true;
+  if (q !== '' && !/^\d{1,6}$/.test(q)) { plStatus(X, 'Pieces is a whole number. Not saved yet.', true); return false; }
+  const binOk = !bin || isBin(bin);
+  X.dirty = false; X.busy = true; plStatus(X, 'Saving…');
+  const r = await op({ op: 'part', pn: X.pn, desc: X.desc, maker: X.maker, ...(binOk ? { bin } : {}), ...(q !== '' ? { qty: +q } : {}) }, opts);
+  X.busy = false;
+  if (!r.ok) { X.dirty = true; if (!r.quiet) plStatus(X, 'Not saved: ' + r.msg, true); return false; }
+  if (r.log && r.log[0]) scanUndoPush(r.log[0]);
+  if (X.isNew) { X.isNew = false; pushRecent(true, `${X.pn}: added${q !== '' ? `, ${q} pieces` : ''}${binOk && bin ? ` in ${showLoc(bin)}` : ''}`); }
+  plStatus(X, binOk ? `Saved ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `Saved, but ${showLoc(bin)} is not a bin yet, so the bin is not set.`, !binOk);
+  if (X.again) { X.again = false; X.dirty = true; return plAutoSave(opts, X); }
+  return true;
+}
+/* Fix counts: the number typed in the count box */
+function invChanged(i) { S.invTyped = { pn: S.invPn, v: i.value.trim() }; const el = $('#inv-status'); if (el) { el.textContent = 'Not saved yet…'; el.classList.remove('bad'); } autoLater('inv', () => invAutoSave()); }
+async function invAutoSave(opts = {}) {
+  autoCancel('inv'); const t = S.invTyped; if (!t || !t.pn) return true; const p = part(t.pn); S.invTyped = null;
+  /* a part label scanned into the box by mistake is not a count */
+  if (!/^\d{1,6}$/.test(t.v) || (t.v.length >= 5 && known(t.v)) || !p || (+t.v === p.qty && p.counted !== false)) return true;
+  const r = await op({ op: 'count', pn: t.pn, qty: +t.v }, opts), el = $('#inv-status');
+  if (!r.ok) { if (el && !r.quiet) { el.textContent = 'Not saved: ' + r.msg; el.classList.add('bad'); } return false; }
+  scanUndoPush(r.log[0]); pushRecent(true, `${t.pn}: count ${+t.v}`);
+  if (el && S.invPn === t.pn) el.textContent = `Saved ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+  return true;
+}
+/* everything typed and not saved yet, saved now (closing a panel, another scan, another mode or tab, the window closing) */
+function saveOpenWork(opts = {}) { const a = [plAutoSave(opts), invAutoSave(opts)]; if (typeof pdAutoSave === 'function') a.push(pdAutoSave(opts)); return Promise.all(a); }
+addEventListener('pagehide', () => saveOpenWork({ keepalive: true }));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOpenWork({ keepalive: true }); });
+
 /* ---------- the scanner ---------- */
 /* a scanner in keyboard mode types the code and presses Enter (or Tab) */
 const burst = { t0: 0, t1: 0, n: 0, timer: 0 };
 document.addEventListener('keydown', e => {
   const t = e.target;
+  /* the separators inside a bag label's 2D code: a scanner in keyboard mode sends GS as Ctrl+], RS as Ctrl+^ and the end
+     (EOT) as Ctrl+D. Kept as ␝ and ␞ so bags.js can split the fields (and Ctrl+D doesn't open the browser's bookmark box). */
+  if (e.ctrlKey && !e.altKey && !e.metaKey && t.matches && t.matches('input[type="text"],input[type="search"],input:not([type])')) {
+    const sep = e.key === ']' || e.code === 'BracketRight' ? BAG_GS : e.key === '^' || (e.shiftKey && (e.key === '6' || e.code === 'Digit6')) ? BAG_RS : '';
+    if (sep) { e.preventDefault(); t.setRangeText(sep, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', { bubbles: true })); return; }
+    if ((e.key === 'd' || e.key === 'D') && /^\[\)>/.test(t.value)) { e.preventDefault(); return; }
+  }
   if (t.id === 'scan' && (e.key === 'Enter' || e.key === 'Tab')) { if (e.key === 'Tab' && !t.value) return; e.preventDefault(); clearTimeout(burst.timer); const v = t.value; t.value = ''; onScan(v); return; }
   /* a count box: Enter saves it. A part label scanned into it by mistake is handled as a scan, and the box goes back to its number. */
   if (t.classList && t.classList.contains('invn') && e.key === 'Enter') { e.preventDefault(); const v = t.value.trim();
@@ -239,14 +292,17 @@ document.addEventListener('keydown', e => {
   /* on the Scan tab, a scan made while nothing is selected still lands in the scan box */
   if (S.tab === 'scan' && (t === document.body || t === document.documentElement) && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) focusScan();
 });
+document.addEventListener('change', e => { const t = e.target; if ((t.id === 'pd-qty' || t.id === 'pd-bin') && S.pd) pdAutoSave(); if (t.dataset && t.dataset.pl === 'bin' && S.pl) { plField(t); plAutoSave(); } if (t.classList && t.classList.contains('invn') && S.invPn) invAutoSave(); });
 /* scanners set to send no Enter still work: a burst of keystrokes faster than any person types is treated as one scan */
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'scan') { const now = performance.now(); if (t.value.length <= 1 || now - burst.t1 > 100) { burst.t0 = now; burst.n = 0; } burst.n++; burst.t1 = now; clearTimeout(burst.timer);
     burst.timer = setTimeout(() => { const i = $('#scan'); if (!i) return; const v = i.value, avg = (burst.t1 - burst.t0) / Math.max(1, burst.n - 1); if (v.length >= 3 && burst.n >= 3 && avg < 35) { i.value = ''; onScan(v); } }, 140); return; }
+  if (t.classList && t.classList.contains('invn') && S.invPn) invChanged(t);
+  if ((t.id === 'pd-qty' || t.id === 'pd-bin') && S.pd) pdChanged();
   if (t.dataset && t.dataset.pl && S.pl) plField(t);
   if (t.dataset && t.dataset.nb) { S.nb = S.nb || {}; const k = t.dataset.nb; S.nb[k] = k === 'acr' ? t.value.toUpperCase().replace(/[^A-Z]/g, '') : k === 'name' ? t.value : t.value.replace(/\D/g, ''); S.nb.code = '';
     if (k === 'from' && (+S.nb.to || 0) < (+S.nb.from || 0)) { S.nb.to = S.nb.from; const o = $('[data-nb="to"]'); if (o) o.value = S.nb.to; }
     const N = S.nb, from = +N.from || 0, to = +N.to || from, n = Math.max(0, to - from + 1), b = $('#nb-go'); if (b) b.textContent = n === 1 ? `Create ${N.acr} ${from}` : n > 1 ? `Create ${n} bins: ${N.acr} ${from} to ${N.acr} ${to}` : 'Create bins'; }
 });
-function plField(t) { const k = t.dataset.pl; S.pl[k] = k === 'bin' ? normLoc(t.value) : t.value; }
+function plField(t) { const k = t.dataset.pl; S.pl[k] = k === 'bin' ? normLoc(t.value) : t.value; plChanged(); }

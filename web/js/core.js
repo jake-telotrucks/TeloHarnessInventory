@@ -51,6 +51,14 @@ function known(code) {
   return null;
 }
 const part = pn => S.parts.get(pn);
+/* a scanned code as the part it means: a distributor bag label (bags.js) is read for its maker's number (1P), or its
+   distributor number (P) when only that is a part here; anything else is used as it is. { code, bag } */
+function scanCode(raw) {
+  const bag = readBag(raw); if (!bag) return { code: String(raw || '').trim(), bag: null };
+  const code = (bag.mfr && known(bag.mfr)) || (bag.dist && known(bag.dist)) || bag.mfr || bag.dist;
+  return { code, bag };
+}
+const bagNote = b => b ? `${b.from || 'Bag'} label${b.qty ? `, ${b.qty} in the bag` : ''}` : '';
 /* how the maker writes the number, when that differs from the identifier */
 const written = p => p.written && p.written !== p.pn ? p.written : '';
 /* a part's own maker and description, or the master doc's where the part has none */
@@ -61,8 +69,8 @@ function qtyChips(p) { return (p.qty <= 0 ? '<span class="chip out">Out</span>' 
 const searchUrl = q => 'https://www.google.com/search?udm=2&q=' + encodeURIComponent(q);
 
 /* ---------- the server ---------- */
-async function api(method, url, body) {
-  const r = await fetch(url, { method, headers: { 'x-telo': '1', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+async function api(method, url, body, keepalive) {
+  const r = await fetch(url, { method, keepalive: !!keepalive, headers: { 'x-telo': '1', ...(body !== undefined ? { 'content-type': 'application/json' } : {}) }, body: body !== undefined ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
   let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ }
   if (r.status === 401) { showSignIn(j && j.config, ''); throw Object.assign(new Error('Sign in first.'), { status: 401, quiet: true }); }
   if (!r.ok) throw Object.assign(new Error((j && j.error) || 'The server did not answer (' + r.status + ').'), { status: r.status });
@@ -99,9 +107,10 @@ function applyDelta(r) {
   S.log.sort((a, b) => b.ts - a.ts); if (r.v && r.pv === S.v) S.v = r.v; index();
 }
 /* one change. Returns what the server sent ({ ok, msg, ... }), or { ok: false, msg } when it said no. */
-async function op(body) {
+/* keepalive: a save started as the window closes still reaches the server */
+async function op(body, opts = {}) {
   if (!S.me || !S.me.canEdit) return { ok: false, msg: 'You have view-only access, so nothing was changed.' };
-  try { const r = await api('POST', '/api/op', body); applyDelta(r); return r; }
+  try { const r = await api('POST', '/api/op', body, opts.keepalive); applyDelta(r); return r; }
   catch (e) { if (e.status === 409 || e.status === 404) load().then(render).catch(() => {}); return { ok: false, msg: e.message, quiet: e.quiet }; }
 }
 /* every few seconds: has anything changed (someone else's scan), or has the server been updated? */

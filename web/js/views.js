@@ -51,7 +51,9 @@ function renderHomeRes() {
 }
 /* Enter (a scanner sends one): the exact part or bin opens; otherwise the full list */
 function homeGo() {
-  const i = $('#homeq'), q = i.value.trim(); if (!q) return;
+  const i = $('#homeq'); let q = i.value.trim(); if (!q) return;
+  /* a bag label scanned into the box: its maker's part number */
+  const sc = scanCode(q); if (sc.bag) { q = sc.code; i.value = q; }
   const pn = known(q), loc = normLoc(q), u = q.toUpperCase().replace(/\s+/g, ''), j = /^\d{1,3}$/.test(u) ? 'J' + u : u;
   if (pn) { i.value = ''; renderHomeRes(); beep(true); return openPart(pn); }
   if (isBin(loc)) { beep(true); S.binOpen = loc; S.binQ = ''; return setTab('bins'); }
@@ -95,7 +97,7 @@ function renderFind() {
 
 /* ---------- the part window ---------- */
 function openPart(pn) { if (!part(pn)) return; S.pd = pn; renderPart(); const d = $('#partdlg'); if (!d.open) d.showModal(); }
-function closePart() { S.pd = null; const d = $('#partdlg'); if (d.open) d.close(); if (S.tab === 'scan') focusScan(); }
+function closePart() { pdAutoSave(); S.pd = null; const d = $('#partdlg'); if (d.open) d.close(); if (S.tab === 'scan') focusScan(); }
 function renderPart() {
   const d = $('#partdlg'), p = S.pd && part(S.pd); if (!p) { if (d.open) d.close(); S.pd = null; return; }
   const ed = S.me.canEdit, js = usedOn(p.pn), hist = S.log.filter(e => e.pn === p.pn).slice(0, 6);
@@ -103,7 +105,8 @@ function renderPart() {
       <div style="flex:1;min-width:200px"><div class="lbl">Part number</div><div class="pn big">${esc(p.pn)}</div><div class="muted">${esc(sub(p))}</div></div><button class="btn" data-act="pd-close" aria-label="Close">Close</button></div>
     <div class="pdgrid"><section><div class="lbl">Quantity on hand</div><div class="pdqty"><b>${p.qty}</b>${qtyChips(p)}</div>
         ${ed ? `<div class="row-flex" style="margin-top:10px"><button class="btn big" data-act="pd-take" data-dir="take" ${p.qty <= 0 ? 'disabled' : ''}>Take 1</button><button class="btn big" data-act="pd-take" data-dir="add">Add 1</button></div>
-        <div class="row-flex" style="margin-top:10px"><input class="inp" id="pd-qty" inputmode="numeric" autocomplete="off" placeholder="Counted pieces" aria-label="Counted pieces" style="max-width:170px"><button class="btn primary" data-act="pd-count">Set count</button></div>` : ''}</section>
+        <div class="row-flex" style="margin-top:10px"><input class="inp" id="pd-qty" inputmode="numeric" autocomplete="off" placeholder="Counted pieces" aria-label="Counted pieces" style="max-width:170px"><button class="btn primary" data-act="pd-count">Set count</button></div>
+        <p class="autosave" id="pd-status" style="margin:8px 0 0">A count or bin typed here saves by itself.</p>` : ''}</section>
       <section><div class="lbl">Bin</div>${ed ? `<div class="row-flex" style="margin-top:6px"><input class="inp" id="pd-bin" list="binlist" autocomplete="off" placeholder="${S.bins.size ? 'Bin code, like HB 12' : 'No bins yet'}" value="${esc(p.bin ? showLoc(p.bin) : '')}" aria-label="Bin" style="max-width:190px"><button class="btn primary" data-act="pd-bin">Move</button>${p.bin ? '<button class="btn" data-act="pd-unbin">Take out of bin</button>' : ''}</div>` : `<div style="margin-top:6px">${tag(p.bin)}</div>`}
         <div class="lbl" style="margin-top:16px">Used on</div><div class="chips" style="margin-top:6px">${js.length ? js.map(([j, n]) => `<button class="jchip" data-act="j-go" data-j="${esc(j)}"><b>${esc(j)}</b> ${esc(n)}</button>`).join('') : '<span class="muted small">Not on a packing list.</span>'}</div></section></div>
     ${docHtml(p)}
@@ -127,6 +130,29 @@ function docHtml(p) {
         ${e.notes.length ? `<div class="wide"><dt>Bought from</dt><dd>${esc(e.notes.join(' · '))}</dd></div>` : ''}</dl>
       <div class="tablewrap"><table class="doctable"><thead><tr><th>Harness</th><th>J#</th><th class="n">Qty</th><th>For</th></tr></thead><tbody>${e.used.map(u => `<tr><td class="nowrap">${esc(u.h)}</td><td>${jText(u.j)}</td><td class="n">${u.q}</td><td class="muted small">${esc(usage(u.d, e.desc))}</td></tr>`).join('')}</tbody></table></div></div>`; }).join('');
 }
+/* the part window: a count or bin typed in saves by itself (a moment after typing stops, on Enter, on leaving the box, and when
+   the window closes), so nothing typed is lost. Only what changed is sent. */
+function pdTyped() { const pn = S.pd, q = $('#pd-qty'), b = $('#pd-bin'); return { pn, qty: q ? q.value.trim() : '', bin: b ? b.value.trim() : null }; }
+function pdStatus(text, bad) { const el = $('#pd-status'); if (el) { el.textContent = text; el.classList.toggle('bad', !!bad); } }
+let pdBusy = null;
+async function pdAutoSave(opts = {}) {
+  autoCancel('pd'); const t = S.pdTyped || (S.pd ? pdTyped() : null); S.pdTyped = null; if (!t || !t.pn) return true;
+  if (pdBusy) await pdBusy; const p = part(t.pn); if (!p || !S.me.canEdit) return true;
+  let saved = false, problem = '';
+  const run = (async () => {
+    if (t.qty !== '') {
+      if (!/^\d{1,6}$/.test(t.qty)) problem = 'The count is a whole number. Not saved yet.';
+      else if (+t.qty !== p.qty || p.counted === false) { const r = await op({ op: 'count', pn: t.pn, qty: +t.qty }, opts); if (r.ok) { saved = true; const q = $('#pd-qty'); if (q && S.pd === t.pn && q.value.trim() === t.qty) q.value = ''; } else if (!r.quiet) problem = r.msg; }
+    }
+    if (t.bin !== null) { const c = t.bin ? normLoc(t.bin) : '', now = (part(t.pn) || p).bin;
+      if (c && c !== now) { if (!isBin(c)) problem = `${showLoc(c)} is not a bin yet, so the bin is not set. Make it on the Bins tab.`; else { const r = await op({ op: 'tobin', pn: t.pn, bin: c }, opts); if (r.ok) saved = true; else if (!r.quiet) problem = r.msg; } } }
+  })();
+  pdBusy = run; await run; pdBusy = null;
+  if (S.pd === t.pn) { if (saved && !problem) { render(); pdStatus(`Saved ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`); } else if (problem) pdStatus(problem, true); }
+  else if (saved) render();
+  return !problem;
+}
+function pdChanged() { if (!S.pd) return; S.pdTyped = pdTyped(); pdStatus('Not saved yet…'); autoLater('pd', () => pdAutoSave(), 1500); }
 async function pdOp(body, okText) { const r = await op(body); if (!r.ok) { if (!r.quiet) { beep(false); toast(r.msg, 'bad'); } return false; } toast(okText || r.msg); render(); renderHeader(); return true; }
 
 /* ---------- bins ---------- */

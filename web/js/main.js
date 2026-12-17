@@ -15,6 +15,7 @@ function renderHeader() {
 function renderTab() { RENDER[S.tab](); }
 function render() { renderHeader(); renderTab(); if (S.pd) renderPart(); }
 function setTab(t, quiet) {
+  saveOpenWork();
   if (!RENDER[t]) t = 'home'; S.tab = t; S.limit = 200;
   if (!quiet && location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
   $('#view').innerHTML = SKEL[t](); render(); window.scrollTo(0, 0);
@@ -49,11 +50,10 @@ document.addEventListener('click', async e => {
     case 'take-step': S.takeStep = Math.min(999, Math.max(1, S.takeStep + +D.d)); renderScan(); return focusScan();
     case 'inv-step': { const i = $('.invn'); if (i) i.value = String(Math.max(0, (parseInt(i.value, 10) || 0) + +D.d)); return; }
     case 'inv-save': return saveInv();
-    case 'inv-cancel': S.invPn = null; renderScan(); return focusScan();
     case 'hold-off': S.holdBin = null; S.last = null; renderScan(); return focusScan();
     case 'hold-bin': return binHoldStart(D.c);
     case 'pend-clear': S.pend = null; S.last = null; renderScan(); return focusScan();
-    case 'pl-cancel': S.pl = null; renderScan(); return focusScan();
+    case 'pl-cancel': { const X = S.pl; await plAutoSave({}, X); if (S.pl === X) S.pl = null; renderScan(); return focusScan(); }
     case 'pl-save': return plSave(!!D.lbl);
     case 'nb-create': return nbCreate();
     case 'nb-labels': for (const c of (S.nbMade || { codes: [] }).codes) if (isBin(c)) S.lblBins.add(c); return setTab('labels');
@@ -127,12 +127,11 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Enter') return;
   if (t.id === 'homeq') { e.preventDefault(); return homeGo(); }
   /* a scanner on the Find box: the exact part opens */
-  if (t.id === 'findq') { e.preventDefault(); const pn = known(t.value); if (pn) { beep(true); openPart(pn); } return; }
-  if (t.id === 'pd-qty') { e.preventDefault(); return $('[data-act="pd-count"]').click(); }
-  if (t.id === 'pd-bin') { e.preventDefault(); return $('[data-act="pd-bin"]').click(); }
+  if (t.id === 'findq') { e.preventDefault(); const sc = scanCode(t.value); if (sc.bag) { t.value = sc.code; S.q = sc.code; renderFind(); } const pn = known(sc.code); if (pn) { beep(true); openPart(pn); } return; }
+  if (t.id === 'pd-qty' || t.id === 'pd-bin') { e.preventDefault(); return pdAutoSave(); }
   if (t.id === 'bin-name') { e.preventDefault(); return $('[data-act="bin-rename"]').click(); }
 });
-$('#partdlg').addEventListener('close', () => { S.pd = null; if (S.tab === 'scan') focusScan(); });
+$('#partdlg').addEventListener('close', () => { if (S.pd) pdAutoSave(); S.pd = null; if (S.tab === 'scan') focusScan(); });
 /* a click on the dimmed page around the part window closes it */
 $('#partdlg').addEventListener('click', e => { const d = e.currentTarget; if (e.target !== d) return; const r = d.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return; closePart(); });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (S.me && RENDER[h] && h !== S.tab) setTab(h, true); });

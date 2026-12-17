@@ -9,7 +9,7 @@
     "demo": "node server/server.js --demo",
     "backup": "node scripts/backup.js",
     "check": "node scripts/check.js",
-    "test": "node scripts/test-data.js && node scripts/test-smoke.js && node scripts/test-master.js",
+    "test": "node scripts/test-data.js && node scripts/test-smoke.js && node scripts/test-master.js && node scripts/test-bags.js",
     "desktop": "cd desktop && npm start",
     "desktop:win": "cd desktop && npm run dist:win",
     "desktop:mac": "cd desktop && npm run release:mac"
