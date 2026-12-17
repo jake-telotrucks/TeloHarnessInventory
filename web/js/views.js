@@ -267,7 +267,9 @@ let sizeIx = Math.min(SIZES_UI.length - 1, Math.max(0, Math.round(+LS.get('th_si
 function applySize() { document.body.style.zoom = SIZES_UI[sizeIx]; }
 /* Desktop app (the same card as TELO Parts): the download page's link to share, the newest installers on the host PC
    (/download/latest.json, read at most every 5 minutes), and whether this app is the latest. */
-const dlUrl = () => location.origin + '/download';
+/* the link to share: the host PC's network address (http://192.168.1.92:8100/download), the same on every screen, so a
+   link copied on the host PC itself (localhost) or in the desktop app works on any computer on the office network */
+const dlUrl = () => ((S.d && S.d.net && S.d.net.url) || location.origin) + '/download';
 let dlInfo = null;
 function dlInfoLoad() {
   if (dlInfo && (dlInfo.loading || Date.now() - dlInfo.at < 300000)) return;
@@ -304,10 +306,10 @@ function masterCard() {
     <div class="row-flex" style="margin-top:10px">${m.url ? `<a class="btn" href="${esc(m.url)}" target="_blank" rel="noopener" style="text-decoration:none">Open the sheet ↗</a>` : ''}${S.me.admin && m.setUp ? '<button class="btn" data-act="master-sync">Read it now</button>' : ''}</div></section>`;
 }
 function desktopCard() {
-  return `<section class="panel"><h3 style="margin:0 0 8px">Desktop app</h3><p class="muted small" style="margin:0 0 10px">TELO Harness Inventory for Windows and Mac, in its own window. Share the download page with anyone on the office network or VPN.</p>
+  return `<section class="panel"><h3 style="margin:0 0 8px">Desktop app</h3><p class="muted small" style="margin:0 0 10px">TELO Harness Inventory for Windows and Mac, in its own window. Share this link with anyone on the office network or VPN.</p>
     <div class="dllink"><code>${esc(dlUrl())}</code></div>
     ${dlStatus()}
-    <div class="row-flex" style="margin-top:10px"><a class="btn primary" href="/download" target="_blank" rel="noopener" style="text-decoration:none">Open download page</a><button class="btn" data-act="dl-copy">Copy link</button></div></section>`;
+    <div class="row-flex" style="margin-top:10px"><a class="btn primary" href="${esc(dlUrl())}" target="_blank" rel="noopener" style="text-decoration:none">Open download page</a><button class="btn" data-act="dl-copy">Copy link</button></div></section>`;
 }
 function renderMore() {
   const el = $('#morecards'); if (!el || el.contains(document.activeElement) && document.activeElement.matches('input')) return;

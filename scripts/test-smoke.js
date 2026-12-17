@@ -40,7 +40,7 @@ async function main() {
   expect(await req('POST', '/'), 405, 'POST to a page');
   /* the desktop app: the download page, the newest installers, and what the app checks before installing an update */
   const dp = await req('GET', '/download'); expect(dp, 200, 'download page'); assert.ok(dp.body.includes('TELO-Harness-Setup-1.10.2.exe') && !dp.body.includes('{{FILES}}') && !dp.body.includes(DL), 'download page lists the installers, not where they are');
-  assert.ok(dp.body.includes('TELO Harness Inventory Desktop App') && dp.body.includes('<svg class="logo"') && !dp.body.includes('{{LOGO}}') && !dp.body.slice(dp.body.indexOf('<body>')).includes('TELO Parts'), 'the page is TELO Harness Inventory\' own');
+  assert.ok(dp.body.includes('TELO Harness Inventory Desktop App') && dp.body.includes('<svg class="logo"') && !dp.body.includes('{{LOGO}}') && !dp.body.includes('{{NET}}') && /const NET=\{"url":"http:\/\/[^"]+:\d+"\}/.test(dp.body) && !dp.body.slice(dp.body.indexOf('<body>')).includes('TELO Parts'), 'the page is TELO Harness Inventory\' own');
   for (const f of ['/download/truck.webp', '/download/sketches-1.webp', '/download/sketches-2.webp', '/download/app-icon.png']) expect(await req('GET', f), 200, f);
   expect(await req('GET', '/download.html'), 302, 'the raw page is not served');
   const lj = await req('GET', '/download/latest.json'); expect(lj, 200, 'latest.json');

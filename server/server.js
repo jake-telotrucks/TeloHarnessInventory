@@ -337,11 +337,23 @@ function syncMaster(why) {
 }
 const masterPublic = () => { const m = store.meta('master'); return { setUp: !!(MASTER_ID || MASTER_FILE), url: MASTER_ID ? master.sheetUrl(MASTER_ID) : '', every: MASTER_MIN, ...(m ? { ok: m.ok, error: m.error, at: m.at, checked: m.checked, parts: m.parts || [], harnesses: m.harnesses || [], skipped: m.skipped || [], added: m.added || null } : {}) }; };
 
+/* ---------- the address other computers use (the download link to share, like TELO Parts': http://192.168.1.92:8100/download) ----------
+   This PC's own network addresses, the office network first (192.168…, then 10…); 172.16–31 (Hyper-V, WSL, Docker) and
+   169.254 (no network) only if there is nothing else. LAN_URL in .env overrides it, for a fixed name or a VPN address. */
+const LAN_URL = String(process.env.LAN_URL || '').replace(/\/+$/, '');
+function lanAddrs() {
+  const all = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')).map(i => i.address);
+  const rank = a => a.startsWith('192.168.') ? 0 : a.startsWith('10.') ? 1 : /^172\.(1[6-9]|2\d|3[01])\./.test(a) ? 3 : 2;
+  return [...new Set(all)].sort((a, b) => rank(a) - rank(b));
+}
+const lanUrl = () => LAN_URL || (lanAddrs()[0] ? `http://${lanAddrs()[0]}:${PORT}` : `http://${os.hostname()}:${PORT}`);
+const netInfo = () => ({ url: lanUrl(), host: os.hostname(), port: PORT });
+
 /* ---------- what a signed-in page gets ---------- */
 function state(me) {
   const log = store.all('log').sort((a, b) => b.ts - a.ts).slice(0, 400).map(pubLog);
   const people = store.all('people').map(p => ({ email: p.email, name: p.name, lastSeen: p.lastSeen || 0, ...(me.admin ? { access: accessOf(p.email), fixed: ADMINS.includes(p.email) } : {}) }));
-  return { me, v: store.version(), build: WEB_BUILD, parts: store.all('parts'), bins: store.all('bins'), log, people, config: { domain: DOMAIN, source: store.meta('source') || '', demo: DEMO }, master: masterPublic() };
+  return { me, v: store.version(), build: WEB_BUILD, parts: store.all('parts'), bins: store.all('bins'), log, people, config: { domain: DOMAIN, source: store.meta('source') || '', demo: DEMO }, master: masterPublic(), net: netInfo() };
 }
 /* googleClient: the Desktop client's id, which the desktop app needs to open Google (an id is not a secret) */
 const signInConfig = req => ({ domain: DOMAIN, password: !!TEAM_PASSWORD, google: !!signInKind(req), googleSetUp: !!(google.oauthClient('desktop') || google.oauthClient('web')), googleClient: (google.oauthClient('desktop') || {}).id || '', demo: DEMO });
@@ -367,12 +379,12 @@ async function handle(req, res) {
   /* the updater asks here whether the server is up, and the desktop app finds the server by asking here: it also learns this
      computer's name and addresses, so nobody has to type an address when the PC's address changes */
   if (m === 'GET' && p === '/health') return send(res, 200, { ok: true, app: 'telo-harness', host: os.hostname(), port: PORT, build: WEB_BUILD,
-    addrs: Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')).map(i => i.address) });
+    addrs: lanAddrs() });
   if (m === 'GET' && p === '/auth/google') return googleStart(req, res);
   if (m === 'GET' && p === '/auth/callback') return googleCallback(req, res, u.searchParams);
   if (p === '/download.html') { res.writeHead(302, { location: '/download' }); return res.end(); }
   /* the desktop app's download page and installers */
-  if (p === '/download' || p.startsWith('/download/')) { if (await downloads.handle(req, res, p, send)) return; }
+  if (p === '/download' || p.startsWith('/download/')) { if (await downloads.handle(req, res, p, send, netInfo())) return; }
   if (!p.startsWith('/api/')) { if (m !== 'GET' && m !== 'HEAD') return send(res, 405, 'Not allowed', 'text/plain'); return serveStatic(res, p); }
 
   /* every change needs the app's own header: a page on another site can't send it (CSRF) */

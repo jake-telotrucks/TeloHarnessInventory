@@ -140,6 +140,7 @@ h1{font-size:clamp(34px,6.2vh,72px);line-height:.98;letter-spacing:-.04em;margin
   <footer class="status">
     <span class="ok"><i></i>Server online</span>
     <span>Server <b id="srv"></b></span>
+    <span class="hide-s">Share <b id="share"></b></span>
     <span class="hide-s">Version <b id="ver">1.0.0</b></span>
     <span class="hide-s">Office network or VPN only</span>
     <span class="spacer"></span>
@@ -151,7 +152,11 @@ h1{font-size:clamp(34px,6.2vh,72px);line-height:.98;letter-spacing:-.04em;margin
 /* which installers the host PC has, filled in by the server */
 const FILES={{FILES}};
 const mb=b=>Math.round(b/1048576)+' MB';
-document.getElementById('srv').textContent=location.host;
+/* the address other computers use, from the server (like 192.168.1.92:8100); this page's own address if it has none */
+const NET={{NET}};
+const shareUrl=(NET.url||location.origin)+'/download';
+document.getElementById('srv').textContent=(NET.url?new URL(NET.url).host:location.host);
+document.getElementById('share').textContent=shareUrl.replace(/^https?:\/\//,'');
 const isMac=/Mac/i.test(navigator.platform||navigator.userAgent)&&!/iPhone|iPad/i.test(navigator.userAgent);
 for(const [k,id,label] of [['win','dl-win','.exe'],['mac','dl-mac','.dmg']]){
   const a=document.getElementById(id),f=FILES[k],meta=document.getElementById(id+'-meta');

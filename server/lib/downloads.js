@@ -36,9 +36,10 @@ const LOGO_SVG = (() => {
 })();
 
 /* answers /download…; returns false when the address isn't one of them */
-async function handle(req, res, p, send) {
+/* net: the address other computers use (server.js netInfo), shown on the page as the link to share */
+async function handle(req, res, p, send, net = {}) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-  if (p === '/download') { send(res, 200, fs.readFileSync(path.join(ROOT, 'web', 'download.html'), 'utf8').replace('{{LOGO}}', () => LOGO_SVG).replace('{{FILES}}', () => JSON.stringify(pub()).replace(/</g, '\\u003c')), 'text/html; charset=utf-8'); return true; }
+  if (p === '/download') { send(res, 200, fs.readFileSync(path.join(ROOT, 'web', 'download.html'), 'utf8').replace('{{LOGO}}', () => LOGO_SVG).replace('{{FILES}}', () => JSON.stringify(pub()).replace(/</g, '\\u003c')).replace('{{NET}}', () => JSON.stringify({ url: net.url || '' }).replace(/</g, '\\u003c')), 'text/html; charset=utf-8'); return true; }
   /* the page's pictures: the TELO truck, the design sketches behind the page, and the app icon */
   const asset = p.match(/^\/download\/(truck|sketches-1|sketches-2)\.webp$|^\/download\/(app-icon)\.png$/);
   if (asset) { const f = path.join(ROOT, 'web', 'download', asset[1] ? asset[1] + '.webp' : 'app-icon.png'); if (!fs.existsSync(f)) return false; send(res, 200, fs.readFileSync(f), asset[1] ? 'image/webp' : 'image/png', { 'cache-control': 'max-age=86400' }); return true; }
