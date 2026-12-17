@@ -157,7 +157,8 @@ async function pdOp(body, okText) { const r = await op(body); if (!r.ok) { if (!
 
 /* ---------- bins ---------- */
 function renderBins() {
-  if (!$('#binlist')) return;
+  /* only on the Bins tab (a search typed just before switching tabs can still ask for it) */
+  if (!$('#binlist') || !$('#binmake')) return;
   const mk = $('#binmake'); if (!mk.contains(document.activeElement)) mk.innerHTML = S.me.canEdit ? newBinForm('bins') : '';
   const q = S.binQ.trim().toLowerCase(), ps = allParts(), nobin = ps.filter(p => !p.bin);
   const bins = sortedBins().filter(c => !q || c.toLowerCase().includes(q.replace(/\s+/g, '')) || showLoc(c).toLowerCase().includes(q) || binName(c).toLowerCase().includes(q) || partsIn(c).some(p => searchHit(p, q)));

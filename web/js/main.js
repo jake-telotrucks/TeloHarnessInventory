@@ -18,7 +18,7 @@ function setTab(t, quiet) {
   saveOpenWork();
   if (!RENDER[t]) t = 'home'; S.tab = t; S.limit = 200;
   if (!quiet && location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
-  $('#view').innerHTML = SKEL[t](); render(); window.scrollTo(0, 0);
+  $('#view').innerHTML = SKEL[t](); wrapSearch(); render(); window.scrollTo(0, 0);
   const f = { scan: '#scan', home: '#homeq', find: '#findq', pack: '#packq' }[t]; if (f && (t === 'scan' || matchMedia('(pointer:fine)').matches)) setTimeout(() => { const i = $(f); if (i) i.focus({ preventScroll: true }); }, 0);
 }
 function goScan(mode) { if (S.tab !== 'scan') setTab('scan'); setMode(mode); }
@@ -59,6 +59,7 @@ document.addEventListener('click', async e => {
     case 'nb-labels': for (const c of (S.nbMade || { codes: [] }).codes) if (isBin(c)) S.lblBins.add(c); return setTab('labels');
     case 'scan-undo': return undoScan();
     /* the part window */
+    case 'qclear': return clearSearch(document.getElementById(D.for));
     case 'pd-close': return closePart();
     case 'pd-take': if (!guard()) return; return pdOp({ op: 'take', pn: S.pd, n: 1, dir: D.dir });
     case 'pd-count': { const v = $('#pd-qty').value.trim(); if (!/^\d{1,6}$/.test(v)) { toast('Type the count as a whole number', 'bad'); return $('#pd-qty').focus(); } return pdOp({ op: 'count', pn: S.pd, qty: +v }); }
@@ -121,6 +122,26 @@ document.addEventListener('input', e => {
   if (t.id === 'lblq') return later(() => { S.lblQ = t.value; renderLabels(); });
   if (t.id === 'packq') { S.packQ = t.value.trim(); return renderPack(); }
 });
+/* ---------- search boxes: a clear button, and each new number replaces the last ----------
+   After Enter (or a scan, which ends in Enter) the box's text is marked done: the next number typed or scanned replaces it
+   instead of being added on the end. Backspace or the arrow keys keep it to change it. The × button and Esc clear it. */
+const SEARCH_IDS = ['homeq', 'findq', 'binq', 'packq', 'lblq'];
+function wrapSearch() {
+  for (const id of SEARCH_IDS) { const i = document.getElementById(id); if (!i || i.parentElement.classList.contains('qbox')) continue;
+    const w = document.createElement('span'); w.className = 'qbox' + (i.classList.contains('inp') ? ' small' : ''); i.replaceWith(w); w.appendChild(i);
+    w.insertAdjacentHTML('beforeend', `<button type="button" class="qclear" data-act="qclear" data-for="${id}" aria-label="Clear the search" title="Clear">×</button>`); }
+}
+function clearSearch(i) { if (!i) return; i.value = ''; delete i.dataset.done; i.dispatchEvent(new Event('input', { bubbles: true })); if (i.id === 'findq') { S.q = ''; renderFind(); } i.focus(); }
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t || !SEARCH_IDS.includes(t.id)) return;
+  if (t.dataset.done) {
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { t.value = ''; delete t.dataset.done; }
+    else if (['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) delete t.dataset.done;
+  }
+  if (e.key === 'Escape' && t.value) { e.preventDefault(); return clearSearch(t); }
+  /* Enter: marked done after the box's own Enter handling below has run */
+  if (e.key === 'Enter') setTimeout(() => { const i = document.getElementById(t.id); if (i && i.value) { i.dataset.done = '1'; i.select(); } }, 0);
+}, true);
 document.addEventListener('keydown', e => {
   const t = e.target; if (e.key === 'Escape' && t.id === 'findq' && t.value) { t.value = ''; S.q = ''; return renderFind(); }
   if (e.key === '/' && !t.matches('input,textarea,select') && !$('#partdlg').open) { const i = $('#scan') || $('#homeq') || $('#findq') || $('#packq'); if (i) { e.preventDefault(); i.focus(); } return; }

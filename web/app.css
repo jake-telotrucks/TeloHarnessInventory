@@ -342,3 +342,13 @@ dialog::backdrop{background:rgb(10 25 20 / .55)}
 
 /* auto-save: what was saved, quietly, next to the boxes */
 .autosave{font-size:13px;color:var(--ink-2);margin-left:4px}.autosave.bad{color:var(--out);font-weight:600}
+
+/* search boxes: the × clear button inside the box, shown once there is text */
+.qbox{position:relative;display:flex;flex:1;min-width:0}
+.qbox>input{flex:1;min-width:0;padding-right:58px!important}
+.qbox.small>input{padding-right:40px!important}
+.qbox input::-webkit-search-cancel-button{display:none}
+.qclear{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:0;background:var(--none-bg);color:var(--ink);font-size:24px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.qclear:hover{background:var(--line)}
+.qbox.small .qclear{width:28px;height:28px;font-size:18px;right:8px}
+.qbox input:placeholder-shown+.qclear{display:none}
