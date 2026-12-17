@@ -242,7 +242,10 @@ document.addEventListener('keydown', e => {
   if (t.id === 'bin-name') { e.preventDefault(); return $('[data-act="bin-rename"]').click(); }
 });
 /* the close event comes a moment after closing: if another part's window was opened meanwhile (a scan), it stays */
-$('#partdlg').addEventListener('close', () => { if ($('#partdlg').open) return; if (S.pd) pdAutoSave(); S.pd = null; if (S.tab === 'scan') focusScan(); });
+$('#partdlg').addEventListener('close', () => { if ($('#partdlg').open) return; if (S.pd) pdAutoSave(); S.pd = null; if (S.tab === 'scan') focusScan();
+  /* back on Find (or Home): the cursor blinks in its box, at the end, ready for the next scan; the old number goes on the next key */
+  if (S.tab === 'find' || S.tab === 'home') setTimeout(() => { if ($('#partdlg').open) return; const i = $(S.tab === 'find' ? '#findq' : '#homeq'); if (!i) return;
+    if (i.value) i.dataset.done = '1'; i.focus({ preventScroll: true }); i.setSelectionRange(i.value.length, i.value.length); }, 0); });
 /* a click on the dimmed page around the part window closes it */
 $('#partdlg').addEventListener('click', e => { const d = e.currentTarget; if (e.target !== d) return; const r = d.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return; closePart(); });
 window.addEventListener('hashchange', () => { const h = location.hash.slice(1); if (S.me && RENDER[h] && h !== S.tab) setTab(h, true); });
