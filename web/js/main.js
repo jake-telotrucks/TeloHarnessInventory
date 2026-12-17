@@ -155,6 +155,16 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Tab' && sb.n >= 4 && performance.now() - sb.t1 < 120) { e.preventDefault(); sbGo(t); }
 }, true);
 
+/* a scanner with no Enter, into the part window's count box: a bin or part number there is a scan, not a count */
+const qb = { t0: 0, t1: 0, n: 0, timer: 0 };
+document.addEventListener('input', e => {
+  const t = e.target; if (t.id !== 'pd-qty') return; const now = performance.now();
+  if (now - qb.t1 > 100 || t.value.length <= 1) { qb.t0 = now; qb.n = 0; } qb.n++; qb.t1 = now; clearTimeout(qb.timer);
+  qb.timer = setTimeout(() => { const i = $('#pd-qty'); if (!i || qb.n < 3 || (qb.t1 - qb.t0) / Math.max(1, qb.n - 1) >= 35) return;
+    const v = i.value; if (isScanned(v) || isBin(normLoc(v))) { i.value = ''; S.pdTyped = null; autoCancel('pd'); pdScan(v); } }, 160);
+});
+document.addEventListener('keydown', e => { if (e.target.id === 'pd-qty' && e.key === 'Enter') clearTimeout(qb.timer); }, true);
+
 /* a new version on the server: the page reloads itself once nobody has touched it for 15 seconds (anything typed is saved
    first), so every screen runs the newest version without anyone pressing "New version: reload" */
 let lastTouch = Date.now();
@@ -170,7 +180,7 @@ document.addEventListener('keydown', e => {
   if (t.matches && t.matches('input,textarea,select')) return;
   const sep = e.ctrlKey && (e.key === ']' || e.code === 'BracketRight') ? BAG_GS : e.ctrlKey && (e.key === '^' || (e.shiftKey && e.code === 'Digit6')) ? BAG_RS : '';
   if (e.ctrlKey && (e.key === 'd' || e.key === 'D') && dlgScan.buf) { e.preventDefault(); return; }
-  const finish = () => { clearTimeout(dlgScan.timer); const v = dlgScan.buf; dlgScan.buf = ''; if (v.trim()) { closePart(); searchScan(v); } };
+  const finish = () => { clearTimeout(dlgScan.timer); const v = dlgScan.buf; dlgScan.buf = ''; if (v.trim()) pdScan(v); };
   if ((e.key === 'Enter' || e.key === 'Tab') && dlgScan.buf) { e.preventDefault(); e.stopPropagation(); return finish(); }
   if (sep || (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey)) {
     e.preventDefault(); const now = performance.now(); if (!dlgScan.buf) dlgScan.t0 = now; dlgScan.t1 = now; dlgScan.buf += sep || e.key;
@@ -221,7 +231,9 @@ document.addEventListener('keydown', e => {
   /* a scanner on the Find box: the exact part opens */
   if (t.id === 'findq') { e.preventDefault(); return findGo(t); }
   /* a part label scanned into the count box is a scan, never a count */
-  if (t.id === 'pd-qty' && isScanned(t.value)) { e.preventDefault(); const v = t.value; t.value = ''; S.pdTyped = null; autoCancel('pd'); closePart(); return searchScan(v); }
+  if (t.id === 'pd-qty' && isScanned(t.value)) { e.preventDefault(); const v = t.value; t.value = ''; S.pdTyped = null; autoCancel('pd'); return pdScan(v); }
+  /* a part number scanned into the bin box: that part's window, and the bin box goes back */
+  if (t.id === 'pd-bin' && !isBin(normLoc(t.value)) && known(scanCode(t.value).code)) { e.preventDefault(); const v = t.value; t.value = (S.pdDefaults || {})['pd-bin'] || ''; S.pdTyped = null; autoCancel('pd'); return pdScan(v); }
   if (t.id === 'pd-qty' || t.id === 'pd-bin') { e.preventDefault(); return pdAutoSave(); }
   if (t.id === 'bin-name') { e.preventDefault(); return $('[data-act="bin-rename"]').click(); }
 });

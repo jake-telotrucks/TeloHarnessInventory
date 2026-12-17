@@ -168,6 +168,17 @@ async function pdAutoSave(opts = {}) {
 /* a bin code typed or scanned is saved the moment it names a bin, unless it could still become a longer one (LVO 1 while
    LVO 12 exists), then a moment later; a count a moment after typing stops */
 function binReady(v) { const c = normLoc(v); return isBin(c) && ![...S.bins.keys()].some(k => k !== c && k.startsWith(c) && /^[\d.]/.test(k.slice(c.length))); }
+/* a scan while a part's window is open stays in that window: a bin becomes the part's bin (saved at once, never put in the
+   count box), another part's number switches the window to that part. Nothing goes to the Find box behind it. */
+function pdScan(raw) {
+  if (!S.pd) return; const code = scanCode(raw).code, pn = known(code), loc = normLoc(code);
+  if (pn && pn !== S.pd) { pdAutoSave(); beep(true); return openPart(pn); }
+  if (pn) { beep(true); return; }
+  if (isBin(loc)) { if (!S.me.canEdit) { beep(false); return toast('You have view-only access, so the bin was not changed.', 'bad'); }
+    const b = $('#pd-bin'); if (b) b.value = showLoc(loc); const q = $('#pd-qty'); if (q && isScanned(q.value)) q.value = '';
+    S.pdTyped = pdTyped(); beep(true); return pdAutoSave(); }
+  beep(false); toast(`${code} is not a part or bin here`, 'bad');
+}
 function pdChanged(t) {
   if (!S.pd) return; S.pdTyped = pdTyped(); pdStatus('Not saved yet…');
   if (t && t.id === 'pd-bin' && binReady(t.value)) return pdAutoSave();
