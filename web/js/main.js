@@ -139,6 +139,30 @@ function searchScan(v) {
   if (i) { i.value = v; delete i.dataset.done; i.focus(); return id === 'homeq' ? homeGo() : findGo(i); }
   const c = scanCode(v).code, pn = known(c); if (pn) { beep(true); openPart(pn); } else { beep(false); toast(`${c} is not a part here`, 'bad'); }
 }
+/* scanners that end a scan with no Enter, or with Tab: in the Find and Home boxes a fast burst of keys is a scan too */
+const sb = { id: '', t0: 0, t1: 0, n: 0, timer: 0 };
+const sbGo = i => { clearTimeout(sb.timer); sb.n = 0; if (i.id === 'findq') findGo(i); else homeGo(); };
+document.addEventListener('input', e => {
+  const t = e.target; if (t.id !== 'findq' && t.id !== 'homeq') return;
+  const now = performance.now(); if (sb.id !== t.id || now - sb.t1 > 100 || t.value.length <= 1) { sb.id = t.id; sb.t0 = now; sb.n = 0; } sb.n++; sb.t1 = now;
+  clearTimeout(sb.timer); sb.timer = setTimeout(() => { const i = document.getElementById(sb.id); if (!i || document.activeElement !== i) return;
+    if (sb.n >= 4 && (sb.t1 - sb.t0) / Math.max(1, sb.n - 1) < 35) sbGo(i); }, 160);
+});
+document.addEventListener('keydown', e => {
+  const t = e.target; if (t.id !== 'findq' && t.id !== 'homeq') return;
+  if (e.key === 'Enter') { clearTimeout(sb.timer); sb.n = 0; return; }
+  if (e.key === 'Tab' && sb.n >= 4 && performance.now() - sb.t1 < 120) { e.preventDefault(); sbGo(t); }
+}, true);
+
+/* a new version on the server: the page reloads itself once nobody has touched it for 15 seconds (anything typed is saved
+   first), so every screen runs the newest version without anyone pressing "New version: reload" */
+let lastTouch = Date.now();
+for (const ev of ['keydown', 'pointerdown', 'input', 'wheel']) document.addEventListener(ev, () => { lastTouch = Date.now(); }, true);
+setInterval(async () => {
+  if (!S.stale || Date.now() - lastTouch < 15000) return;
+  S.stale = false; try { await saveOpenWork(); } catch (e) { /* saved what it could */ } location.reload();
+}, 5000);
+
 const dlgScan = { buf: '', t0: 0, t1: 0, timer: 0 };
 document.addEventListener('keydown', e => {
   const d = $('#partdlg'), t = e.target; if (!d.open) { dlgScan.buf = ''; return; }
